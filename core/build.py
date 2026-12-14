@@ -3,7 +3,7 @@
 
     python3 core/build.py [--stock Firmware-13.6.3 | --model ipod-video-5g] [--version 0.1] [--out build/core]
 
-Compiles core.c, crash.c, hooks.S and crash.S for the ARM7TDMI in ARM state with Apple's clang, links them at 0x736000
+Compiles every .c and .S file in core/ for the ARM7TDMI in ARM state with Apple's clang, links them at 0x736000
 with ld.lld against the symbol file sdk/apple.ld, refuses any instruction the ARM7TDMI cannot run, and writes
 `rainbos-core.json`: the linked core appended to osos, and a `bl` or `b` into it at each hook site. Each hook site's
 write carries the SHA-256 of the stock instruction it replaces, which the installer checks before writing.
@@ -96,14 +96,18 @@ def main():
     out = a.out
     out.mkdir(parents=True, exist_ok=True)
     version = f'-DRAINBOS_VERSION="{a.version}"'
-    run(["clang", *CFLAGS, "-I", SDK, version, "-c", HERE / "core.c", "-o", out / "core.o"])
-    run(["clang", *CFLAGS, "-I", SDK, version, "-c", HERE / "crash.c", "-o", out / "crash.o"])
-    run(["clang", "--target=arm-none-eabi", "-mcpu=arm7tdmi", "-marm", "-c", HERE / "crash.S", "-o", out / "crash_s.o"])
-    run(["clang", "--target=arm-none-eabi", "-mcpu=arm7tdmi", "-marm", "-c", HERE / "hooks.S", "-o", out / "hooks.o"])
+    # Every C and assembly file in core/: core.c and crash.c, and the API's files beside them.
+    objs = []
+    for src in sorted(HERE.glob("*.c")):
+        objs.append(out / f"{src.stem}.o")
+        run(["clang", *CFLAGS, "-I", SDK, version, "-c", src, "-o", objs[-1]])
+    for src in sorted(HERE.glob("*.S")):
+        objs.append(out / f"{src.stem}_s.o")
+        run(["clang", "--target=arm-none-eabi", "-mcpu=arm7tdmi", "-marm", "-I", SDK, "-c", src, "-o", objs[-1]])
     elf = out / "core.elf"
     run(["ld.lld", "-T", HERE / "core.ld", "-L", SDK, "--gc-sections", "-Map", out / "core.map",
          "-e", "hook_boot", *(f"--undefined={stub}" for _, _, stub, _ in HOOKS),
-         "-o", elf, out / "hooks.o", out / "core.o", out / "crash.o", out / "crash_s.o"])
+         "-o", elf, *objs])
     syms = symbols(elf)
     check_instructions(elf, syms)
 
