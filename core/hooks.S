@@ -245,6 +245,35 @@ ab_cache_read:
     ldr     pc, =0x203a24           @ stock's copy from the cache
     .ltorg
 
+@ The AAC decoder's seek in fast RAM, from 0x40008c40 (build.py's fix at image 0x72e83c), with r0 the frame to play
+@ from plus 1 and r1 the player. Stock passes (frame + 1) * 1024 as a 32-bit int to 0x4001dce0, which stores it
+@ sign-extended in the player's 64-bit sample counter at + 0x2de8 under the player's lock at + 0x2df0, and then tells
+@ the player through 0x4001dc0c. This does the same with the count in 64 bits, and returns 1 for the decoder
+@ through its own push {r4, r5, r6, lr}. Changes r0 to r3, ip and lr, as a call there does.
+    .global ab_aac_seek_samples
+ab_aac_seek_samples:
+    mov     r5, r1
+    mov     r6, r0
+    add     r0, r5, #0x2000
+    add     r0, r0, #0xdf0
+    adr     lr, 1f
+    ldr     pc, =0x235df8           @ lock
+1:  add     r0, r5, #0x3000
+    mov     r1, r6, lsl #10
+    str     r1, [r0, #-0x218]       @ the count's low word
+    mov     r1, r6, lsr #22
+    str     r1, [r0, #-0x214]       @ its high word
+    add     r0, r5, #0x2000
+    add     r0, r0, #0xdf0
+    adr     lr, 2f
+    ldr     pc, =0x235dc0           @ unlock
+2:  mov     r0, r5
+    adr     lr, 3f
+    ldr     pc, =0x4001dc0c         @ tell the player, as 0x4001dce0 does
+3:  mov     r0, #1
+    ldmfd   sp!, {r4, r5, r6, pc}
+    .ltorg
+
 @ r0 points at a big-endian word; returns it. Changes r1 and r2 only.
 ab_be32:
     ldrb    r1, [r0]

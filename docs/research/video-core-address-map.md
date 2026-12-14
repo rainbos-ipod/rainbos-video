@@ -532,10 +532,25 @@ the core with the same steps.
 - **1.3 resumes a book only when the database marks it** (V in rainbow-emu). 3.1.1 resumes from the bookmark at
   `mhit + 0x6c` alone; 1.3 also needs `mhit + 0xb1`, remember the position, set, as iTunes sets it for audiobooks.
   `research/0242-audiobooks/bookmark.py` sets it.
-- **A version 1 book's position wraps past 2^32 samples** (V in rainbow-emu, not fixed). With the core, the 28 h
-  44.1 kHz book opens, but resumed at 27:59:00 it plays from 0:55:50: 27:59:00 is 4,442,634,220 samples, and less
-  2^32 leaves 0:55:48. 3.1.1 resumes such a book where it was. Positions past 27:03:11 at 44.1 kHz, or 54:06:22 at
-  22.05 kHz, are affected; the 32-bit step was not traced.
+- **A book's position past 2^31 samples** (V in rainbow-emu, fixed by 0265). 1.3's AAC decoder seek, fast RAM
+  `0x40008c08` (copied at boot from image `0x72e80c`; vtable `0x66bee4`), finds the frame as ms * rate / 1,024,000 in
+  64 bits and stores it at + `0x24e0`, then passes (frame + 1) * 1024 as a 32-bit int to `0x4001dce0` (veneer
+  `0x8445c`). That routine sign-extends the count into the player's 64-bit sample counter at + `0x2de8` under the lock
+  at + `0x2df0` (`0x235df8`, `0x235dc0`), storing 0 for a negative count, and calls `0x4001dc0c`. The elapsed time
+  comes from that counter: `0x4001dbb4` returns counter * 1000 / rate (+ `0x2e44`), which 0xf4eec stores at the
+  player's + `0x2778` for Now Playing (`0x9bb30`) and, I, the bookmark. So on stock an AAC book resumed past 2^31
+  samples (13:31:35 at 44.1 kHz, 27:03:11 at 22.05 kHz) plays from 0:00 (the 14 h book resumed at 13:40:00 shows
+  0:00:02, and the 28 h 22.05 kHz book resumed at 27:40:00 shows 0:00:04), and with the version 1 fix a book past
+  27:03:11 at 44.1 kHz plays from the position less 2^32 samples (the 28 h 44.1 kHz book resumed at 27:59:00 shows
+  0:55:50). The MP4 sample index itself is right (track + `0x1bc` held frame 4,338,510 for 27:59:00). The fix
+  replaces `0x40008c38` to `0x40008c44` with a jump to `ab_aac_seek_samples`, which stores the count in 64 bits. It
+  covers the AAC decoder's seek alone. `0x4001dce0` has other callers, left as they are: `0x40019104` in fast RAM (a
+  frame count times a frame size), and through its veneer `0x8445c`, 0x127cb8, 0x160ab8, 0x160ef0 and 0x1610e4.
+  0x160ab8, 0x160ef0 and 0x1610e4 look like PCM paths, whose sample count stays below 2^31 for any file under 4 GiB
+  (I). 0x127cb8 builds a 32-bit sample count that ends in `mvn r1, #0x210; add r1, r0, r1`, less 529, the MP3
+  decoder's delay, and also calls the ms setter through 0x84454, so it is very likely the MP3 seek (I): an MP3 book
+  resumed past 2^31 samples would then start its counter at 0 and play from 0:00, on stock and with the core. Not
+  tested or fixed (new Video work is on hold). 3.1.1 resumes AAC books past 2^32 samples where they were.
 - **The shuffle's state starts at 0** (V in rainbow-emu): `0x1081e048` reads 0 at 5 s, before the first shuffle,
   so the seed fix can mark the state seeded by itself, as on 3.1.1.
 - **The wheel's rows** (V in rainbow-emu). Given one position at a time, 100 ms apart, 1.3 moves a list one row
@@ -610,4 +625,3 @@ Two findings bear on 0181's SDK design beyond the cost:
   whether the byte-offset conversion 0x18b3d4 drifts. The emulator settles all three.
 - Where 1.3's chapters come from, and whether that path has a cap of its own (0242). A book whose database entry
   carries chapter data settles it in the emulator.
-- Where a version 1 book's position wraps at 2^32 samples (0242).
