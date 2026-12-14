@@ -304,6 +304,16 @@ counterpart or it was not found; the note says which.
 | `disk_power` | `0x10ef6c` | none | - | not needed | 0240. Named in core.c's comment on DEV_EN only; the core reads DEV_EN bit 25 itself |
 | `cache_blocks` | `0x49d40` | none | - | not found | 0240. 1.3's read-ahead is the track cache ('trch', its read 0x2038b0), not 3.1.1's cache object at the parse driver's argument + 0xb64; where 1.3 keeps the number of blocks it got was not traced. Only the heap report reads it |
 
+### Search on the 5G (0245)
+
+Not a core entry: the Search extension in rainbos-extensions uses them. Read from `Firmware-13.6.3` and
+`Firmware-25.6.3` with capstone and a scan of every `b` and `bl`, and run in rainbow-emu.
+
+| Entry | 3.1.1 | Video 1.3 | Source | Mark | Notes |
+| --- | --- | --- | --- | --- | --- |
+| `apple_search_shown` | none | `0x130b30` | 5F, new | V | the same bytes on both models. It calls 0x265164 through the thunk 0x9b310 and returns 0 when the hardware version's high half is 0xb and its low half below 0x11, else 1. Three callers, all through this gate: the Music menu's builder 0x130ca4 (call at 0x130cd0, the two Search rows through 0x1526ac), the main menu's item mask 0x105a04 (call at 0x105b2c, bit 0x10000000), and 0x1ea56c, a `b` to the gate whose address is the word at 0x4fcef8; 5F found the first two. The builder starts `SearchHelperThread` (0x155e7c) whatever the gate answers. In rainbow-emu stock 1.3 shows no Search row in Music on `--model video5g` (board 0xb0005) and shows it on `--model video` (0xb0011) |
+| `apple_search_5g_no` | none | `0x130b50` | 5F | V | `movlo r0, #0`, word 0x33a00000, the gate's 5G answer; 0x130b54 `poplo {r4, pc}` returns it |
+
 ### Features built into the Video (0175): not looked for
 
 | Entry | 3.1.1 | Video 1.3 | Source | Mark | Notes |
