@@ -26,6 +26,23 @@ typedef int (*rainbos_function)(rainbos_u32 receiver, rainbos_u32 nargs, rainbos
  * extension registered. 0 shows nothing. */
 typedef unsigned (*rainbos_value)(void);
 
+/* Apple's On and Off, translated in every language. */
+#define RAINBOS_STR_ON 0x602e
+#define RAINBOS_STR_OFF 0x602f
+
+/* The value IDs of Apple's Settings items, which add_setting's `after` names. The Video has Volume Limit,
+ * Brightness, Compilations and Radio Region where the 4G mono has Contrast. */
+#define RAINBOS_SETTING_SHUFFLE 0x6057
+#define RAINBOS_SETTING_REPEAT 0x605b
+#define RAINBOS_SETTING_VOLUME_LIMIT 0x604f
+#define RAINBOS_SETTING_BACKLIGHT 0x6031
+#define RAINBOS_SETTING_BRIGHTNESS 0x6055
+#define RAINBOS_SETTING_AUDIOBOOKS 0x6044
+#define RAINBOS_SETTING_EQ 0x605f
+#define RAINBOS_SETTING_COMPILATIONS 0x60b9
+#define RAINBOS_SETTING_SOUND_CHECK 0x60b7
+#define RAINBOS_SETTING_CLICKER 0x6088
+
 /* API 1.3. A list an extension shows on one of Apple's list screens, as Artists shows its list: a title, rows of text
  * with Apple's arrow, Select and Menu. The core keeps the pointer while the list is open. */
 struct rainbos_list {
@@ -151,5 +168,40 @@ void rainbos_init(const struct rainbos_api *api);
  * lr at r[13]; what it writes there takes effect when it returns. The stack pointer at the site is RAINBOS_SP(r). */
 typedef void (*rainbos_hook)(rainbos_u32 *r);
 #define RAINBOS_SP(r) ((rainbos_u32)&(r)[14])
+
+/* What an extension written for the 4G mono finds here in its place (ticket 0243). The core builds with
+ * RAINBOS_CORE and sees none of it. */
+#ifndef RAINBOS_CORE
+
+/* External power: GPIO L3 is low on FireWire or charger power and L4 high on USB power. The 4G mono reads GPIO C2
+ * and D3 instead; an extension that writes files only on battery tests this when it is defined. */
+#define RAINBOS_EXTERNAL_POWER() \
+    (!(*(volatile rainbos_u32 *)0x6000d13c & 0x08) || (*(volatile rainbos_u32 *)0x6000d13c & 0x10))
+
+/* Files. 3.1.1's calls are apple_current_volume(), apple_open(volume, path, mode) -> a descriptor or a negative
+ * error, and read, write and close on the descriptor. 1.3's open takes the volume's number and a block size and
+ * returns a file object, which read, write and close take as 3.1.1's take a descriptor; opening to write keeps a
+ * file's old bytes past what is written. So an extension's apple_current_volume and apple_open become these, which
+ * give 3.1.1's behaviour: volume 0, the data volume, and a file opened to write starts empty. */
+#define apple_current_volume rainbos_current_volume
+#define apple_open rainbos_open
+extern int apple_file_open(int volume, const char *path, int mode, unsigned block_bytes);
+extern int apple_remove(const char *path, int volume);
+
+static inline void *rainbos_current_volume(void)
+{
+    return 0;
+}
+
+static inline int rainbos_open(void *volume, const char *path, int mode)
+{
+    int file;
+    if (mode & 2)
+        apple_remove(path, (int)volume);
+    file = apple_file_open((int)volume, path, mode, 0x400);
+    return file ? file : -1;
+}
+
+#endif
 
 #endif

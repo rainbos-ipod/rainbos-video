@@ -549,6 +549,9 @@ extern int core_add_audio(unsigned order, rainbos_audio stage);
 extern int core_on_unmount(void (*fn)(void));
 extern int core_add_option(unsigned order, const struct rainbos_option *option);
 
+/* strings.c: the menus may be built from here on. */
+extern void core_extensions_loaded(void);
+
 /* A line in RainbOS\load.txt, for the core's other files. */
 void core_log_line(const char *line)
 {
@@ -1031,6 +1034,7 @@ void core_boot(void)
     boot();
     crash_boot(api_log);
     load_extensions();
+    core_extensions_loaded();
     report_memory();
     sample("boot");
     keep_earlier_boots();
