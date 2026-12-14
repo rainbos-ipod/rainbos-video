@@ -98,6 +98,22 @@ list's `closed` ran; Options opened on a held row, its option opened the inner l
 and then to Albums. The same extension's `on_unmount` ran when USB was plugged in, and its `replace_resource` of
 `'Str '` `0x5f7e` made the main menu's first row read "Musik" (V).
 
+## For Up Next, Chapters and Album Artists
+
+These three extensions reach into 3.1.1's music manager, play queue and track records beyond the API, so they need
+their own Video code; what one run on the 5G showed, after playing Songs' third row and going back to Songs:
+
+- Options' first argument, the one 0xadbb8 takes, is the browse object's + 0x1c (V: `0x11e27a88`, the object
+  `apple_artists_count` passes on too), not 3.1.1's music manager.
+- The play list object is `[0x1081d9cc]` (vtable `0x66cad4`, as iPod5.5Firm's notes give): + 4 its track list, + 8
+  the same object as Options' first argument, + 0x14 the playing position (V: 2).
+- The track list's root is at + 0x28; the root's + 0x20 is its first entry, + 0x24 its last and the halfword at
+  + 0x32 the count (V: 40). An entry holds the list at + 0, the root at + 4, the next and previous entries at + 8 and
+  + 0xc and the track record at + 0x20 (V); iPod5.5Firm's notes give the shuffle position at + 0x24 (R).
+- Not found yet: where the player keeps the playing entry (3.1.1's audio object + 0x2a8 is not at that object's
+  + 4 + 0x2a8 on 1.3), a track record's title and album artist fields, and the arguments of 1.3's row and all-rows
+  adds, `0x92bbc` and `0x9388c`, which iPod5.5Firm reaches through the play list's vtable + 0x10 (`0x19602c`, R).
+
 ## Open
 
 - Turning the wheel moves a row about every four positions after a first four on each screen in rainbow-emu, and a
