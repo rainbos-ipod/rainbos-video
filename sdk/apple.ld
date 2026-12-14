@@ -97,3 +97,112 @@ apple_list_valid     = 0xad56c;  /* (list) -> 1 if it is a play list */
 apple_list_free_cache = 0x964ec; /* (array): frees an order cache */
 site_shuffle_albums  = 0xb4124;  /* starting a shuffled play list, 0xb40c4, after it has read + 0x92 into r2 and the
                                     hidden + 0x93, the songs inside albums, into r3; mov r0, r4 before the shuffle */
+
+/* Script IDs, for extensions that open Apple's screens (ticket 0260; docs/research/video-lists.md), named as
+ * rainbos-4g's apple.ld names 3.1.1's. Each comment gives the ID in decimal, as the research notes do, and 3.1.1's. */
+apple_global_controller = 0x1392; /* 5010; 0x99d, the screen controller */
+apple_global_list    = 0x1393;   /* 5011; 0x99e, the list */
+apple_global_browse  = 0x13a4;   /* 5028; 0x9ad, the browse object; its + 0x1c is the browser, Options' first
+                                    argument */
+apple_function_back  = 0xf85;    /* 3973; 0x744, Menu's back */
+apple_function_default_keys = 0xfe9; /* 4073; 0x79e, restores Play/Pause's default keys */
+apple_function_artists = 0x1068; /* 4200; 0x83a, Music > Artists, the item's action */
+apple_function_artists_enter = 0x106a; /* 4202; 0x83c, Artists' on-enter handler: binds its keys and the header,
+                                    and pushes 0x5fa6 */
+apple_menu_music     = 0x5f78;   /* 0x25ee, Menu: Music */
+apple_view_title     = 0x5fbc;   /* 0x261f, the title element a list screen's title goes in */
+apple_view_artists   = 0x5fa6;   /* 0x2610 */
+apple_view_albums    = 0x5fa4;   /* 0x260f */
+apple_view_genres    = 0x5fa8;   /* 0x2612 */
+apple_view_playlists = 0x5fa1;   /* 0x260d */
+/* Natives of the browse object, global 5028, which Artists (4200 and the 4201 it calls) runs. */
+apple_browse_reset   = 0x1e7b98; /* (browse): clears the browser's choices, 0xb29b0(browser, 0) and
+                                    0xb2894(browser, 1, 3); member 0x108 */
+apple_artists_count  = 0x1e97bc; /* (browse): sets the Artists screen's row count, the table's count and All, at
+                                    browse + 0xcc and tells the list (3.1.1 0xe0498); member 0x125 */
+
+/* The music library (ticket 0260), 3.1.1's code with the fields moved. The browser, the browse object's + 0x1c,
+ * stands where 3.1.1's music manager does; a sub-browser's main browser (apple_browse_main) holds the database at
+ * + 0xcf8 (3.1.1: the manager's + 0xa70). A database's string pools are 3.1.1's moved by 4: titles at + 0xb4,
+ * artists at + 0xe0. A track record holds its database at + 0 and the pool indices of its title at + 0x28 and its
+ * artist at + 0x2c (3.1.1: + 0x24, + 0x28). */
+apple_browse_main    = 0x9bc6c;  /* (browser) -> its main browser, itself when its byte + 0 is 1 */
+apple_browse_list    = 0x9bb98;  /* (browser) -> the list the browse screens are showing (3.1.1 0x6bdac) */
+apple_browse_node    = 0x9c8e4;  /* (list, order, 0, i) -> the list's i-th entry in sort order (3.1.1 0x6e4ac) */
+apple_browse_nth     = 0x9c838;  /* (list, order, filter, i) -> the i-th entry in that order (3.1.1 0x6e400) */
+apple_browse_keep    = 0x1142a8; /* (browser, entry, 0) -> nonzero if the entry passes the browse selection; it
+                                    keeps the answer in the entry's byte + 0x1c (3.1.1 0x4e028, two arguments) */
+apple_read_string_element = 0x10db84; /* (reader, 1, kind, pool, &slot, 1): reads an mhod string into the pool
+                                    and its index into slot, as the importer reads kind 4 (3.1.1 0xb8880 takes no
+                                    sixth argument) */
+apple_pool_text      = 0x9f0c4;  /* (pool, index, buf): buf[0] the length, then up to 255 units (3.1.1 0x76c90) */
+apple_hold_pools     = 0xa7200;  /* (database), before reading pools (3.1.1 0x98b48) */
+apple_release_pools  = 0xb9f20;  /* (database), after (3.1.1 0xdfa74) */
+apple_record_artist  = 0x9f904;  /* (record, &text, &units): the record's artist from the artists' pool, reading
+                                    only the database at [record] and the index at [record + 0x2c] (3.1.1 0x78604) */
+
+/* Album Artists' sites (ticket 0260). 1.3 keeps the Artists table in the browser: pool indices at + 0xc48, its
+ * letters at + 0xc4c and its count at + 0xc50 (3.1.1: the manager's + 0xa8c and + 0xa90). */
+site_import_skip     = 0xd81ec; /* the track parser 0xd7888 is about to skip an mhod it does not read, kinds 22,
+                                   23 and 27 to 31 (its jump table at 0xd7e48): the header's length at [sp + 0x410],
+                                   the mhod's at [sp + 0x414], its kind at [sp + 0x418]; r4 the track record, r6 the
+                                   database, sb the reader; ldr r0, [sp, #0x414] (3.1.1 0xb6ec4) */
+site_artist_row_name = 0x9cae8; /* 0x9cabc(browser, row, buf), the Artists table's row to its name, has its main
+                                   browser in r0 and the browser in r4; ldr r1, [r4, #0xc50] (3.1.1 0x6e60c) */
+site_artist_count    = 0x9dedc; /* 0x9dec4(browser) has built the Artists table and reads its count; r4 the browser;
+                                   ldreq r0, [r4, #0xc50] (3.1.1 0x71598) */
+site_artist_choose   = 0xb263c; /* 0xb2620(browser, row), choosing an Artists row, checks it against the count in
+                                   r0; r4 the browser; cmp r0, r1 (3.1.1 0xc55b0) */
+site_keep_artist     = 0x114358; /* the keep test has read the track's artist, to compare with the chosen artist at
+                                   browser + 0x228: the text at [sp + 8], its length in units at [sp + 4]; r5 the
+                                   browser, r4 the entry; ldrh r3, [r8, #0x28] (3.1.1 0x4e0c8) */
+
+/* Up Next (ticket 0260). 1.3's player is a play list editor: the word apple_player holds it once something has played,
+ * a 0x90-byte object (vtable 0x66cad4) whose + 4 is the playing queue and + 0x14 the playing position, and which
+ * locks its + 0x1c around each change. An entry links to the next and previous entries at + 8 and + 0xc and holds its
+ * list at + 0 and its track record at + 0x20, as on 3.1.1. A list's root at + 0x28 counts its tracks in the halfword
+ * at + 0x32 (3.1.1: + 0x24, + 0x2e) and its flags at + 0xec have bit 0 for a shuffled list (3.1.1: + 0xe4). */
+apple_player         = 0x1081d9cc; /* a word: the player, or 0; 0x196418 makes it when it is 0 */
+apple_player_entry   = 0x235a54; /* (player, position) -> the queue's entry at that position in its play order: list
+                                    order, or the shuffle order when the queue is shuffled */
+apple_player_add     = 0x19602c; /* (player, browser, row, list, order, filter): the player's vtable + 0x10, under its
+                                    lock, 0x2358fc: adds the row's song of the browse list, or every song it keeps for
+                                    row -1, to the end of the queue, through 0x92bbc and 0x9388c, as Apple's add to
+                                    On-The-Go 0xcd494 adds to On-The-Go (3.1.1's apple_add_row and apple_add_all) */
+apple_hold_add       = 0xadbb8;  /* (browser, row): Apple's add to On-The-Go, which the core's Options hook holds */
+apple_play_order     = 0xa00d0;  /* (browser) -> the order the browse list is walked in (3.1.1 0x79418) */
+apple_browse_songs   = 0xcc7a8;  /* (browser): lists the songs of the chosen album or artist at browser + 0xc88, their
+                                    count at + 0xc90, unless they are listed; 0xcd494 counts an add of all with it */
+apple_list_remove    = 0x95958;  /* (entry) -> 0: unlinks the entry from its list and its track, takes it off the
+                                    counts and frees it (3.1.1 0x515e0, apple_remove) */
+apple_list_changed   = 0xad504;  /* (list): tells the list's observers it changed, as the editor does after a remove */
+apple_function_audiobooks = 0x1038; /* 4152; 0x812, Music > Audiobooks, the item's action */
+site_append          = 0x93504;  /* Apple's copy is about to insert an entry: (entry, list, position, 0), position 0 for
+                                    the end or {root, the entry to go after}; push {r4-r8, lr} (3.1.1 0x47ea4) */
+
+/* Chapters (ticket 0260). A track's kind 17 chapter list is the chapter object at [track + 0x10] + 0x14, the track's
+ * extension, which 0x88bc0 makes when the track needs one (3.1.1: track + 0xa8). The path of a track's file, from
+ * after ":iPod_Control:Music:", with backslashes, is at track + 0xb8, 35 characters at most (3.1.1: + 0xb0). The
+ * audio object is the main browser's + 0xca0, then + 4, as 3.1.1's is the manager's [+ 0], then + 4; its + 0x2a4 is
+ * set while something plays, its + 0x2778 is the position in ms, and its + 0x2a8 the playing item, whose flag
+ * 0x20000000 marks chapters from a database list (3.1.1: + 0x2ac). 1.3's player reads no QuickTime chapter track. */
+apple_chapter_count  = 0x90ce0;  /* (object) -> its chapters, loading its list from 'name' atoms on first use */
+apple_chapter_start  = 0x90c74;  /* (object, n) -> chapter n's start in ms, n from 0 (3.1.1: from 1), or 0 */
+apple_chapter_name   = 0x90968;  /* (object, ms, 'name', 0, bytes, buf): the name of the chapter at ms, buf[0] the
+                                    length and then the units, as 0xac32c asks for it */
+apple_play_row       = 0xabb98;  /* (browser, row, 0): Select on a row: the browse list becomes the player's queue
+                                    and the row plays (3.1.1 0xa781c, two arguments) */
+apple_play_seek      = 0xacfe0;  /* (audio, ms): plays from ms (3.1.1 0xa9c14). Until the item that starts has
+                                    loaded (apple_audio_ready) it only sets the position, which the load resets */
+apple_audio_ready    = 0x10d9f8; /* (audio) -> 1 once the playing item has loaded: + 0x2994 bit 3 and a duration */
+apple_audio_chapters = 0xac2c0;  /* (audio, &count) -> 0 and the playing item's chapters, or an error (3.1.1 0xa80ac) */
+apple_audio_chapter  = 0xac3c0;  /* (audio, &index, &start) -> 0 and the playing chapter, from 0, and its start
+                                    (3.1.1 0xa81a8) */
+apple_seek           = 0x121004; /* (file, 0, offset as 64 bits, whence) -> the position as 64 bits, or a negative
+                                    error; whence as 3.1.1's: -1 from the start, 0 from here, 1 from the end */
+apple_function_now_playing = 0x1096; /* 4246; 0x7dc, the main menu's Now Playing item's action */
+site_np_counter      = 0x1e8868; /* Now Playing's string provider, the browse object's 0x1e804c, has formatted the
+                                    counter, 'Str ' 0x63c3, "3 of 12", into r5 + 0x40, 64 bytes before + 0x80; r5
+                                    the browse object; add r0, r5, #0x40 (3.1.1 0x74f0c) */
+site_np_elapsed      = 0x1e87cc; /* the provider is asked for the elapsed time, 'Str ' 0x63c0; r5 the browse
+                                    object; add r2, sp, #4 (3.1.1 0x74e74) */
