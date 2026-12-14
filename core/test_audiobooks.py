@@ -13,6 +13,11 @@ screens checked by eye. Stock 1.3 and the core each run:
 - end1, end19: the 12 h 22.05 kHz stereo book and the 4 h 44.1 kHz stereo book, resumed a minute before their end.
   Stock stops the first early and does not start the second: the reads that reach the end of the file come from a
   cache that does not hold it. The core plays both on.
+- past2_31: the 14 h 44.1 kHz mono book resumed at 13:40:00, past 2^31 samples. Stock starts it at 0:00: its AAC seek
+  hands the player's sample counter a 32-bit int, which is negative there (ticket 0265). The core plays it from
+  13:40:00.
+- past2_32 (core alone, since stock refuses the book): the 28 h 44.1 kHz stereo version 1 book resumed at 27:59:00,
+  past 2^32 samples, where the 32-bit count wrapped to 0:55:50. The core plays it from 27:59:00.
 
 Two more runs, on stock alone, show that two of the 4G's limits are not in 1.3: the 12 h 44.1 kHz mono book resumed
 at 11:40:00 shows 11:40 and a few seconds, not 3.1.1's 18 s early, and Next on the 200-chapter book goes to the next
@@ -55,8 +60,9 @@ GLYPHS = {
 TITLE_ROWS = range(75, 95)
 
 # The Audiobooks list in title order, as testlib's manifest gives it.
-END_22K, ACCURATE, CHAPTER_BOOK, END_44K, VERSION_1 = 1, 2, 16, 19, 20
-BOOK_SECONDS = {END_22K: 12 * 3600, ACCURATE: 12 * 3600, END_44K: 4 * 3600, VERSION_1: 4 * 3600}
+END_22K, ACCURATE, PAST_2_31, LONG_V1, CHAPTER_BOOK, END_44K, VERSION_1 = 1, 2, 6, 15, 16, 19, 20
+BOOK_SECONDS = {END_22K: 12 * 3600, ACCURATE: 12 * 3600, PAST_2_31: 14 * 3600, LONG_V1: 28 * 3600, END_44K: 4 * 3600,
+                VERSION_1: 4 * 3600}
 # Choose English, then Music > Audiobooks, Music's eighth row.
 AUDIOBOOKS = ("wait 5s\npress select\nwait 1s\npress select\nwait 1s\nturn 36\nwait 300ms\npress select\n"
               "wait 1s\n")
@@ -157,6 +163,8 @@ class AudiobooksInEmulator(unittest.TestCase):
             jobs.append((f"{fw}-v1", fw, "books", from_bottom(0) + START))
             jobs.append((f"{fw}-end1", fw, "bm1", from_top(END_22K) + START + "wait 17s\nscreenshot b.png\n"))
             jobs.append((f"{fw}-end19", fw, "bm1", from_bottom(1) + START + "wait 50s\nscreenshot b.png\n"))
+            jobs.append((f"{fw}-past2_31", fw, "bm20", from_top(PAST_2_31) + START))
+        jobs.append(("core-past2_32", "core", "bm1", from_bottom(20 - LONG_V1) + START))
         jobs.append(("stock-accurate", "stock", "bm20", from_top(ACCURATE) + START))
         jobs.append(("stock-chapters", "stock", "chap200", from_bottom(4) + START + "press next\nwait 2500ms\n"
                                                                                        "screenshot next.png\n"))
@@ -192,6 +200,17 @@ class AudiobooksInEmulator(unittest.TestCase):
         self.assertEqual(self.times["stock-end19"]["b"], (None, None))
         self.assertPlaying(self.times["core-end19"]["a"], END_44K, range(end - 60, end - 55), "core-end19")
         self.assertPlaying(self.times["core-end19"]["b"], END_44K, range(end - 10, end - 4), "core-end19")
+
+    def test_stock_restarts_a_book_resumed_past_2_31_samples_and_the_core_resumes_it(self):
+        bookmark = BOOK_SECONDS[PAST_2_31] - 20 * 60
+        self.assertPlaying(self.times["stock-past2_31"]["a"], PAST_2_31, range(1, 5), "stock-past2_31")
+        self.assertPlaying(self.times["core-past2_31"]["a"], PAST_2_31, range(bookmark + 1, bookmark + 5),
+                           "core-past2_31")
+
+    def test_the_core_resumes_a_version_1_book_past_2_32_samples(self):
+        bookmark = BOOK_SECONDS[LONG_V1] - 60
+        self.assertPlaying(self.times["core-past2_32"]["a"], LONG_V1, range(bookmark + 1, bookmark + 5),
+                           "core-past2_32")
 
     def test_stock_shows_a_resumed_position_without_the_drift_of_3_1_1(self):
         bookmark = BOOK_SECONDS[ACCURATE] - 20 * 60

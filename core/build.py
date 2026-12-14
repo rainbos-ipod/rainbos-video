@@ -110,11 +110,13 @@ BRANCH_OPCODES = {"b": 0xEA, "bl": 0xEB, "bne": 0x1A, "bhi": 0x8A}
 
 
 def fix_bytes(site, words, syms):
-    """A fix's instructions: words as they are, and (mnemonic, target) branches, with the target an address or the
-    name of a routine in the core."""
+    """A fix's instructions: words as they are, (mnemonic, target) branches, with the target an address or the
+    name of a routine in the core, and ("addr", name), a core routine's address as a literal word."""
     out = b""
     for i, w in enumerate(words):
-        if isinstance(w, tuple):
+        if isinstance(w, tuple) and w[0] == "addr":
+            w = syms[w[1]]
+        elif isinstance(w, tuple):
             mnemonic, target = w
             target = syms[target] if isinstance(target, str) else target
             w = (BRANCH_OPCODES[mnemonic] << 24) | (branch(site + 4 * i, target, False) & 0xFFFFFF)
@@ -130,8 +132,9 @@ def fix_bytes(site, words, syms):
 # later. Nor are the chapter limits: the MP4 parser's chapter reader 0x22a680 still caps a book at 127 chapters and
 # divides by an integer timescale / 1000, but 1.3's player reads no chapters from the file's table it fills (its
 # getter 0x111348 answers 0 chapters), and Next on a book with 200 chapters goes to the next book on stock. The
-# findings are in docs/research/video-core-address-map.md. Each entry as in SHUFFLE_FIXES; a branch's target may be
-# a routine in hooks.S's audiobook block.
+# findings are in docs/research/video-core-address-map.md. A third fix, for positions past 2^31 samples, is 1.3's own
+# (ticket 0265). Each entry as in SHUFFLE_FIXES; a branch's target may be a routine in hooks.S's audiobook block, and
+# ("addr", name) is such a routine's address.
 AUDIOBOOK_FIXES = [
     # A version 1 mdhd: the MP4 parser's mdhd case refuses any version but 0, so the book does not open. Its branch
     # to the refusal at 0x22bc5c now goes to ab_mdhd_version, which reads version 1 and refuses the rest.
@@ -144,6 +147,19 @@ AUDIOBOOK_FIXES = [
     # ab_cache_read reads such a request from the disk unless the cache is filled to the end.
     (0x203A10, "2ac0969ee79f0ffc529fb52cd1b001236bad08da0b1faf77cc76d0da994361a8", [
         ("b", "ab_cache_read"),  # was ldr r0, [sp, #8]
+    ]),
+    # A position past 2^31 samples (ticket 0265): the AAC decoder's seek, which the boot copies from 0x72e80c to
+    # 0x40008c08 in fast RAM, finds the frame in 64 bits and then hands the player's sample counter (frame + 1) * 1024
+    # as a 32-bit int, through 0x4001dce0, which sign-extends it and stores 0 for a negative one. A book resumed past
+    # 2^31 samples (13:31:35 at 44.1 kHz) so starts its counter at 0, and with the version 1 fix one past 2^32 samples
+    # at the position less 2^32 samples; Now Playing's time counts from that counter. The call becomes a jump to
+    # ab_aac_seek_samples, which stores the counter in 64 bits. r0 is frame + 1, r4 the decoder; the decoder's
+    # push {r4, r5, r6, lr} is still on the stack for the routine to return through.
+    (0x72E83C, "e7092678f4cb3b08089af7de7aca0f51aff31158c34c429ece15b807eb3dabec", [
+        0xE2800001,          # add r0, r0, #1, as stock
+        0xE5941004,          # ldr r1, [r4, #4]: the player, was lsl r1, r0, #10
+        0xE51FF004,          # ldr pc, [pc, #-4], was ldr r0, [r4, #4]
+        ("addr", "ab_aac_seek_samples"),  # was bl 0x4001dce0
     ]),
 ]
 # --- end of long audiobook fixes ---
@@ -302,9 +318,10 @@ def main():
         "description": "Safe start, a heap report in RainbOS\\heap.txt, the extension loader, which loads "
                        "RainbOS\\ext\\*.rbx and logs to RainbOS\\load.txt, the crash screen and report, two "
                        "shuffle fixes, an EQ pre-cut that stops the presets clipping, a faster EQ with Apple's "
-                       "output, fixes for long audiobooks: version 1 mdhd and the end of a file read from the disk "
-                       "when the cache does not hold it, a Now Playing list that costs 20 bytes a track less, and "
-                       f"About's Version row reading \"RainbOS {a.version}\" (tickets 0241 and 0242).",
+                       "output, fixes for long audiobooks: version 1 mdhd, positions past 2^31 samples and the "
+                       "end of a file read from the disk when the cache does not hold it, a Now Playing list that "
+                       "costs 20 bytes a track less, and "
+                       f"About's Version row reading \"RainbOS {a.version}\" (tickets 0241, 0242 and 0265).",
         "stock_sha256": target.stock_sha256,
         "writes": writes,
     }
