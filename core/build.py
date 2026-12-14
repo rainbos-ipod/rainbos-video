@@ -45,6 +45,7 @@ HOOKS = [
     (0x151738, 0xE5945020, "hook_event", "bl"),   # ldr r5, [r4, #0x20]: the event loop, after its receive
     (0x0D63C4, 0xE3500006, "hook_lookup", "b"),   # cmp r0, #6: the global lookup has found nothing
     (0x09EEAC, 0xE3A020FF, "hook_about_version", "bl"),  # mov r2, #0xff: About's version text has been formatted
+    (0x0B03FC, 0xE92D4010, "hook_unmount", "b"),  # push {r4, lr}: disk mode's unmount loop, once (unmount.S)
     # Apple's exception vectors, on both cores (crash.S): each `b` to Apple's handler, which calls 0x90494 with the
     # kind, becomes a `b` to the crash screen's entry.
     (0x000004, 0xEA000067, "crash_undef", "b"),     # b 0x1a8: undefined instruction

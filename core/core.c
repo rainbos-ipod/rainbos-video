@@ -549,6 +549,18 @@ extern int core_add_audio(unsigned order, rainbos_audio stage);
 extern int core_on_unmount(void (*fn)(void));
 extern int core_add_option(unsigned order, const struct rainbos_option *option);
 
+/* The extension whose image holds the code address at, or -1: memory.c counts heap against it. */
+int core_ext_at(u32 at)
+{
+    for (u32 i = 0; i < n_exts; i++)
+        if (ALIAS(at) - exts[i].base < exts[i].image)
+            return (int)i;
+    return -1;
+}
+
+/* Global IDs the core's own files answer, past the extensions' (list.c); weak in api_stubs.c. */
+extern u32 core_own_function(u32 id);
+
 /* A line in RainbOS\load.txt, for the core's other files. */
 void core_log_line(const char *line)
 {
@@ -571,7 +583,7 @@ u32 core_function_object(u32 id)
     init();
     u32 n = id - FIRST_EXT_ID;
     if (n >= *(volatile u32 *)&n_functions)
-        return 0;
+        return core_own_function(id);
     return (u32)apple_new_function(0, functions[n], 0, 0, GLOBAL_SCOPE, RAINBOS_TAG_ID(id));
 }
 
