@@ -560,6 +560,8 @@ int core_ext_at(u32 at)
 
 /* Global IDs the core's own files answer, past the extensions' (list.c); weak in api_stubs.c. */
 extern u32 core_own_function(u32 id);
+/* strings.c: the menus may be built from here on. */
+extern void core_extensions_loaded(void);
 
 /* A line in RainbOS\load.txt, for the core's other files. */
 void core_log_line(const char *line)
@@ -1043,6 +1045,7 @@ void core_boot(void)
     boot();
     crash_boot(api_log);
     load_extensions();
+    core_extensions_loaded();
     report_memory();
     sample("boot");
     keep_earlier_boots();

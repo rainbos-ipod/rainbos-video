@@ -10,6 +10,7 @@
  * separator, as Apple's own ("iPod_Control\\Device\\..."); the data volume is volume 0. */
 apple_open           = 0x120ee0; /* (volume, path, mode, block bytes) -> a file object, or a negative error; mode 1
                                     reads, 2 reads and writes, and bit 2 seeks to the end; Apple passes 0x400 */
+apple_file_open      = 0x120ee0; /* the same call under the name rainbos.h's apple_open for extensions binds */
 apple_read           = 0x120f9c; /* (file, buf, len) -> bytes read, or a negative error */
 apple_write          = 0xbfe74;  /* (file, buf, len) -> bytes written, or a negative error */
 apple_close          = 0xbfe20;  /* (file): the object's destructor, through its vtable + 4 */

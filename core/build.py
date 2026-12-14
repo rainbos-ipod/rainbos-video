@@ -46,6 +46,8 @@ HOOKS = [
     (0x0D63C4, 0xE3500006, "hook_lookup", "b"),   # cmp r0, #6: the global lookup has found nothing
     (0x09EEAC, 0xE3A020FF, "hook_about_version", "bl"),  # mov r2, #0xff: About's version text has been formatted
     (0x0B03FC, 0xE92D4010, "hook_unmount", "b"),  # push {r4, lr}: disk mode's unmount loop, once (unmount.S)
+    (0x21F2A4, 0xE59D0000, "hook_resource", "bl"),  # ldr r0, [sp]: the resource chain lookup's exit (API 1.1)
+    (0x24AC78, 0xE1A06000, "hook_audio", "bl"),  # mov r6, r0: the decoder step's slot is final (API 1.6)
     # Apple's exception vectors, on both cores (crash.S): each `b` to Apple's handler, which calls 0x90494 with the
     # kind, becomes a `b` to the crash screen's entry.
     (0x000004, 0xEA000067, "crash_undef", "b"),     # b 0x1a8: undefined instruction
@@ -101,7 +103,7 @@ def main():
     objs = []
     for src in sorted(HERE.glob("*.c")):
         objs.append(out / f"{src.stem}.o")
-        run(["clang", *CFLAGS, "-I", SDK, version, "-c", src, "-o", objs[-1]])
+        run(["clang", *CFLAGS, "-DRAINBOS_CORE", "-I", SDK, version, "-c", src, "-o", objs[-1]])
     for src in sorted(HERE.glob("*.S")):
         objs.append(out / f"{src.stem}_s.o")
         run(["clang", "--target=arm-none-eabi", "-mcpu=arm7tdmi", "-marm", "-I", SDK, "-c", src, "-o", objs[-1]])

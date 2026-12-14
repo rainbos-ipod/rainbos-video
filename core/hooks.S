@@ -55,6 +55,44 @@ hook_about_version_displaced:
     mov     r2, #0xff
     mov     pc, lr
 
+@ The decoder step 0x24ab48 after its format step 0x249bc4, at 0x24ac78, `mov r6, r0`: sl the slot, r0 its length
+@ in bytes. core_audio(slot, bytes) runs the extensions' stages on it in place. The call to 0x249bc4 spent lr.
+    .global hook_audio
+hook_audio:
+    stmfd   sp!, {r0-r4, r12, lr}
+    mrs     r4, cpsr
+    stmfd   sp!, {r4}
+    mov     r1, r0
+    mov     r0, sl
+    bl      core_audio
+    ldmfd   sp!, {r4}
+    msr     cpsr_f, r4
+    ldmfd   sp!, {r0-r4, r12, lr}
+    .global hook_audio_displaced
+hook_audio_displaced:
+    mov     r6, r0
+    mov     pc, lr
+
+@ The resource chain lookup 0x21f254 at its exit, 0x21f2a4, `ldr r0, [sp]`: r5 the type, r6 the ID, and the result
+@ at sp, 0 if nothing in the chain answered (3.1.1 keeps it at sp + 4). core_resource(type, id, &result) may replace
+@ it. The call through the provider's vtable spent lr, and the exit pops pc, so lr is free here.
+    .global hook_resource
+hook_resource:
+    stmfd   sp!, {r0-r4, r12, lr}
+    mrs     r4, cpsr
+    stmfd   sp!, {r4}
+    mov     r0, r5
+    mov     r1, r6
+    add     r2, sp, #(8 * 4)
+    bl      core_resource
+    ldmfd   sp!, {r4}
+    msr     cpsr_f, r4
+    ldmfd   sp!, {r0-r4, r12, lr}
+    .global hook_resource_displaced
+hook_resource_displaced:
+    ldr     r0, [sp]
+    mov     pc, lr
+
 @ The script engine's global lookup, 0xd6220, once it has searched every range Apple keeps and found nothing: at
 @ 0xd63c4, `cmp r0, #6`, which only that path reaches. A `b` replaces the compare, so this runs the rest of the lookup.
 @ Registers as the lookup leaves them: r0 the untagged ID, r8 the caller's slot, r4 the found flag's word, which
