@@ -110,9 +110,13 @@ their own Video code; what one run on the 5G showed, after playing Songs' third 
 - The track list's root is at + 0x28; the root's + 0x20 is its first entry, + 0x24 its last and the halfword at
   + 0x32 the count (V: 40). An entry holds the list at + 0, the root at + 4, the next and previous entries at + 8 and
   + 0xc and the track record at + 0x20 (V); iPod5.5Firm's notes give the shuffle position at + 0x24 (R).
-- Not found yet: where the player keeps the playing entry (3.1.1's audio object + 0x2a8 is not at that object's
-  + 4 + 0x2a8 on 1.3), a track record's title and album artist fields, and the arguments of 1.3's row and all-rows
-  adds, `0x92bbc` and `0x9388c`, which iPod5.5Firm reaches through the play list's vtable + 0x10 (`0x19602c`, R).
+- Found by ticket 0260 (V in rainbow-emu; the addresses and their notes are in `sdk/apple.ld`): the player is the
+  word `0x1081d9cc`, a play list editor whose + 4 is the queue and + 0x14 the playing position, and
+  `0x235a54(player, position)` gives the playing entry; its vtable + 0x10, `0x19602c`, adds a row or all rows to the
+  queue through `0x92bbc` and `0x9388c`, as `0xcd494` adds to On-The-Go, and each copy goes through `0x93504`, 3.1.1's
+  `0x47ea4`. A track record's title is the title pool's (+ 0xb4) index at + 0x28 and its artist the artists' pool's
+  (+ 0xe0) at + 0x2c. The Artists table is the browser's + 0xc48 and + 0xc50. A track's chapter object is
+  [track + 0x10] + 0x14, and Now Playing's counter is formatted into the browse object's + 0x40 at `0x1e8868`.
 
 ## Open
 
