@@ -42,10 +42,12 @@ apple_eq_preset_find = 0xe07f4;  /* (library, name) -> the node with that name, 
 apple_eq_preset_choose = 0xb274c; /* (library, name, 0) applies the named preset, as choosing it in Settings > EQ
                                     does: the values to the player [library + 4] through 0xace48, the name to
                                     player + 0x14 */
-/* Apple's 55 filter records of 40 bytes, the same bytes as 3.1.1's, b0 b1 b2 a1 a2 in Q24 at 44.1 kHz and then at
- * 48 kHz; 0xcfe9c points the table word at them at start-up when 0x265460 answers 1, else at the empty record
- * 0x1082375c. 0xdbd84 gives record n from the table word while n is below the count, else the empty record. */
-apple_eq_filters     = 0x10823ff4;
+/* Apple's 55 filter records of 40 bytes, b0 b1 b2 a1 a2 in Q24 at 44.1 kHz and then at 48 kHz, record 0 empty. 1.3
+ * holds two such tables, as 3.1.1 does: at start-up 0xcfe9c points the table word at 0x10823ff4, the same bytes as
+ * 3.1.1's 0x10392e74, when 0x265460 answers 1, and else at this one, which a Video's generation 0xb makes it do (V in
+ * rainbow-emu, where Apple's presets still change the sound); 3.1.1 holds the same bytes at 0x103925dc. 0xdbd84 gives
+ * record n from the table word while n is below the count, else this table's empty record 0. */
+apple_eq_filters     = 0x1082375c;
 apple_eq_filter_count = 0x10823754;
 apple_eq_filter_table = 0x10823758;
 
