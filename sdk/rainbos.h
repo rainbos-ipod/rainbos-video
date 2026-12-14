@@ -11,7 +11,7 @@
 #define RAINBOS_H
 
 #define RAINBOS_API_MAJOR 1
-#define RAINBOS_API_MINOR 0
+#define RAINBOS_API_MINOR 2
 
 typedef unsigned int rainbos_u32;
 

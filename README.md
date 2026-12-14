@@ -75,7 +75,7 @@ firmware image rainbow-emu boots.
 - [`core/`](core/): the RainbOS core on 1.3: About's Version row reading "RainbOS X.Y", a safe-boot check, a crash
   screen drawn through the BCM2722 that leaves out the extension that crashed, a heap report on the data volume and
   the extension loader. Its README is the developer guide.
-- [`sdk/`](sdk/): the extension interface: `rainbos.h`, API 1.0, and `apple.ld`, the symbol file of 1.3's functions
+- [`sdk/`](sdk/): the extension interface: `rainbos.h`, API 1.2 and the audio stages of 1.6, and `apple.ld`, the symbol file of 1.3's functions
   and the named hook sites.
 - [`extensions/hello`](extensions/hello/): shows "Hello" as the version on the About screen. The core's tests build
   it, and it is the smallest worked example.
