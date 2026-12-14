@@ -105,3 +105,9 @@ WEAK void core_resource_extra(u32 type, int id, u32 *result)
 {
     (void)type, (void)id, (void)result;
 }
+
+WEAK u32 core_own_function(u32 id)
+{
+    (void)id;
+    return 0;
+}

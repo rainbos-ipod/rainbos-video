@@ -11,7 +11,7 @@
 #define RAINBOS_H
 
 #define RAINBOS_API_MAJOR 1
-#define RAINBOS_API_MINOR 2
+#define RAINBOS_API_MINOR 8
 
 typedef unsigned int rainbos_u32;
 
@@ -46,6 +46,19 @@ typedef unsigned (*rainbos_value)(void);
 #define RAINBOS_SETTING_SOUND_CHECK 0x60b7
 #define RAINBOS_SETTING_CLICKER 0x6088
 
+/* Keys, for Apple's key natives in apple.ld: a phase and the code of a click wheel button. Play, Menu and Select are
+ * 3.1.1's on 1.3 too (Artists' on-enter, function 4202, binds (3, 0x10), (3, 0x6e), (3, 0x6f) and (2, 0x6f));
+ * Previous and Next are 3.1.1's codes, not checked on 1.3. */
+#define RAINBOS_KEY_DOWN 0
+#define RAINBOS_KEY_REPEAT 1
+#define RAINBOS_KEY_HOLD 2
+#define RAINBOS_KEY_UP 3
+#define RAINBOS_KEY_PLAY 0x10
+#define RAINBOS_KEY_PREVIOUS 0x59
+#define RAINBOS_KEY_NEXT 0x5a
+#define RAINBOS_KEY_MENU 0x6e
+#define RAINBOS_KEY_SELECT 0x6f
+
 /* API 1.3. A list an extension shows on one of Apple's list screens, as Artists shows its list: a title, rows of text
  * with Apple's arrow, Select and Menu. The core keeps the pointer while the list is open. */
 struct rainbos_list {
@@ -73,8 +86,8 @@ typedef int (*rainbos_audio)(rainbos_u32 *frames, rainbos_u32 count);
 
 /* API 1.8. A row of Options, the list holding Select on a row of one of Apple's music lists opens: a song, an album,
  * an artist, an episode or a book. The core passes the manager and the row as Apple's add to On-The-Go,
- * apple_hold_add, gets them: the music manager, and the row of the browse list, or -1 for the album or artist
- * chosen in its list. */
+ * apple_hold_add, gets them: on the Video, 1.3's browser (0xadbb8's first argument, where 3.1.1 passes the music
+ * manager), and the row of the browse list, or -1 for the album or artist chosen in its list. */
 struct rainbos_option {
     /* The row's text, zero-terminated UTF-8, or 0 when the option does not apply to the held row. The core asks when
      * Select is held, and again as the row draws. */
