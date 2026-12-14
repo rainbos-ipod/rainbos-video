@@ -54,3 +54,10 @@ site_event           = 0x15173c; /* the event loop 0x151714 has received an even
 site_about_version_counted = 0x9eebc; /* About's version has been copied to a counted string at sp + 0x88, its
                                     length byte and then its characters, about to be converted for the screen; r4 the
                                     view; mov r1, r4 */
+
+/* Play lists, for the core's Now Playing list fix (ticket 0242). 1.3's list code is 3.1.1's with the list's fields
+ * moved: the track arrays at + 0x2fc, the play order 0x31, the root at + 0x28. */
+apple_list_resolve_order = 0xeae38; /* (list, &order, &reverse): the play order to the order it stands for */
+apple_list_build_order = 0x1120bc; /* (list, order) -> 0: builds the order's track array at + 0x2fc + 4 x order */
+apple_list_valid     = 0xad56c;  /* (list) -> 1 if it is a play list */
+apple_list_free_cache = 0x964ec; /* (array): frees an order cache */

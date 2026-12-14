@@ -4,8 +4,8 @@ RainbOS is firmware for the iPod 5th generation (Video), the 5G and the late-200
 for that iPod, RetailOS 1.3, so the menus, syncing and playback you know stay the same, and lets you add features,
 each one a file you can add or remove without rewriting the iPod's software again.
 
-This is version 0.1, the first: the RainbOS core boots on Apple's 1.3 in the emulator, loads extensions and shows a
-crash screen. No one has run it on a player yet, and the installer does not offer the Video yet, so there is nothing
+This is version 0.1, the first: the RainbOS core boots on Apple's 1.3 in the emulator, loads extensions, shows a
+crash screen and fixes the bugs below. No one has run it on a player yet, and the installer does not offer the Video yet, so there is nothing
 to install. RainbOS for the 4G mono is [rainbos-4g](https://github.com/rainbos-ipod/rainbos-4g).
 
 ## In every install
@@ -15,6 +15,15 @@ to install. RainbOS for the 4G mono is [rainbos-4g](https://github.com/rainbos-i
 - **A crash screen.** If a feature crashes, the iPod names it and leaves it out at the next start, instead of
   restarting over and over.
 - **About** reads RainbOS and its version in place of 1.3.
+- **Fixes for Apple's bugs** that 1.3 still has, the same as RainbOS for the 4G mono makes:
+  - **Shuffle.** A rare timer reading no longer stops shuffling altogether, and the hidden mode that shuffles the
+    songs inside each album keeps each album's songs together.
+  - **EQ.** Presets that boost, such as R & B, no longer clip loud music, and the EQ does the same work for fewer
+    instructions.
+  - **Long audiobooks.** Books long enough to need a version 1 `mdhd`, past about 27 hours at 44.1 kHz, open, though
+    one resumed past that point still starts at the wrong place, a limit of 1.3's that RainbOS does not fix yet; and
+    a book resumed in its last moments plays on instead of stopping or not starting.
+  - **Large libraries.** Shuffle Songs takes 20 bytes a track less of the iPod's memory.
 
 # For developers
 
@@ -73,8 +82,8 @@ firmware image rainbow-emu boots.
 ## Contents
 
 - [`core/`](core/): the RainbOS core on 1.3: About's Version row reading "RainbOS X.Y", a safe-boot check, a crash
-  screen drawn through the BCM2722 that leaves out the extension that crashed, a heap report on the data volume and
-  the extension loader. Its README is the developer guide.
+  screen drawn through the BCM2722 that leaves out the extension that crashed, a heap report on the data volume, the
+  extension loader, and the 4G core's fixes for the bugs 1.3 shares. Its README is the developer guide.
 - [`sdk/`](sdk/): the extension interface: `rainbos.h`, API 1.0, and `apple.ld`, the symbol file of 1.3's functions
   and the named hook sites.
 - [`extensions/hello`](extensions/hello/): shows "Hello" as the version on the About screen. The core's tests build
@@ -82,6 +91,7 @@ firmware image rainbow-emu boots.
 - [`docs/research/`](docs/research/): the Video's firmware layout and the core's address map on 1.3, measured from
   Apple's images. Findings, not design.
 - [`research/0241-crash-test`](research/0241-crash-test/): an extension that crashes on purpose, for the crash tests.
+- [`research/0242-audiobooks`](research/0242-audiobooks/): the scripts that make the audiobook test's disks.
 - [`tools/firmware_image.py`](tools/firmware_image.py): the test stand-in for the installer, above.
 
 ## Running the tests
@@ -103,9 +113,14 @@ each one, and a variable overrides each default:
 python3 core/test_e2e.py      # the core and the loader booted end to end, on both models
 python3 core/test_crash.py    # the crash screen, the report and the skipped extension
 python3 core/test_release.py  # the 0.1.0 release of each model, without Apple's bytes
+python3 core/test_shuffle.py           # shuffle Bugs 2 and 3, against stock 1.3, on the 5G
+python3 core/test_audiobooks.py        # the long audiobook fixes and the limits 1.3 does not have
+python3 core/test_eq.py                # the EQ pre-cut, and the fast EQ against Apple's EQ
+python3 core/test_now_playing_list.py  # the Now Playing list's memory and screens
 ```
 
-A model whose stock file is missing is skipped.
+A model whose stock file is missing is skipped. The fixes' tests run on the 5G alone: the fixes are the same bytes on
+the 5.5G, which `test_e2e.py` checks.
 
 ## Thanks
 
