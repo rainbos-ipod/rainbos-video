@@ -150,11 +150,15 @@ AUDIOBOOK_FIXES = [
     ]),
     # A position past 2^31 samples (ticket 0265): the AAC decoder's seek, which the boot copies from 0x72e80c to
     # 0x40008c08 in fast RAM, finds the frame in 64 bits and then hands the player's sample counter (frame + 1) * 1024
-    # as a 32-bit int, through 0x4001dce0, which sign-extends it and stores 0 for a negative one. A book resumed past
-    # 2^31 samples (13:31:35 at 44.1 kHz) so starts its counter at 0, and with the version 1 fix one past 2^32 samples
-    # at the position less 2^32 samples; Now Playing's time counts from that counter. The call becomes a jump to
-    # ab_aac_seek_samples, which stores the counter in 64 bits. r0 is frame + 1, r4 the decoder; the decoder's
-    # push {r4, r5, r6, lr} is still on the stack for the routine to return through.
+    # as a 32-bit int, through 0x4001dce0, which sign-extends it and stores 0 for a negative one. An AAC book resumed
+    # past 2^31 samples (13:31:35 at 44.1 kHz) so starts its counter at 0, and with the version 1 fix one past 2^32
+    # samples at the position less 2^32 samples; Now Playing's time counts from that counter. The call becomes a jump
+    # to ab_aac_seek_samples, which stores the counter in 64 bits. r0 is frame + 1, r4 the decoder; the decoder's
+    # push {r4, r5, r6, lr} is still on the stack for the routine to return through. This covers the AAC path alone.
+    # 0x4001dce0's other callers are left as they are: 0x40019104 in fast RAM, and through the veneer 0x8445c,
+    # 0x160ab8, 0x160ef0 and 0x1610e4, which look like PCM paths that stay below 2^31, and 0x127cb8, very likely the
+    # MP3 seek (its count ends less 529, the MP3 decoder's delay): an MP3 book resumed past 2^31 samples would likely
+    # play from 0:00, on stock and with the core. Not confirmed or fixed (docs/research/video-core-address-map.md).
     (0x72E83C, "e7092678f4cb3b08089af7de7aca0f51aff31158c34c429ece15b807eb3dabec", [
         0xE2800001,          # add r0, r0, #1, as stock
         0xE5941004,          # ldr r1, [r4, #4]: the player, was lsl r1, r0, #10
