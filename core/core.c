@@ -1,7 +1,8 @@
 /* RainbOS Video core: the RainbOS 4G core's safe start, heap report and extension loader, ported to RetailOS 1.3 on
  * the iPod Video 5G and 5.5G (ticket 0241). What differs from the 4G's core: files are C++ objects (files.h), a
  * folder is listed with an iterator, script function IDs start above 1.3's last, and the addresses and registers are
- * 1.3's (docs/research/video-core-address-map.md). The 4G core's fixes and the API past 1.0 come later. */
+ * 1.3's (docs/research/video-core-address-map.md). The 4G core's fixes for Apple's bugs that 1.3 has are in build.py,
+ * hooks.S, eq.c and now_playing.c (ticket 0242). The API past 1.0 comes later. */
 
 #include "rainbos.h"
 #include "files.h"
@@ -29,6 +30,9 @@ extern void crash_loaded(u32 base, u32 bytes, const char *file, u32 file_bytes, 
 extern int crash_skipped(const char *file, u32 bytes, u32 sum);
 extern u32 crash_sum(const void *data, u32 bytes, u32 sum);
 #define CRASH_SUM_START 2166136261u
+
+/* eq.c */
+extern int core_eq_fast_init(void);
 
 /* hooks.S */
 extern void core_sync_code(void);
@@ -1043,6 +1047,8 @@ void core_boot(void)
     if (state.booted)
         return;
     boot();
+    if (!core_eq_fast_init())
+        api_log("eq: fast RAM at 0x40000214 does not hold the core's filter passes; the EQ runs them from SDRAM");
     crash_boot(api_log);
     load_extensions();
     core_extensions_loaded();

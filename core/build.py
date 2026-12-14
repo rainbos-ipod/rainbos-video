@@ -6,13 +6,17 @@
 Compiles every .c and .S file in core/ for the ARM7TDMI in ARM state with Apple's clang, links them at 0x736000
 with ld.lld against the symbol file sdk/apple.ld, refuses any instruction the ARM7TDMI cannot run, and writes
 `rainbos-core.json`: the linked core appended to osos, and a `bl` or `b` into it at each hook site. Each hook site's
-write carries the SHA-256 of the stock instruction it replaces, which the installer checks before writing.
+write carries the SHA-256 of the stock instruction it replaces, which the installer checks before writing. It also
+rewrites two shuffle bugs and two long audiobook limits in place, branches over three of Apple's list functions to
+trim the Now Playing list's order caches, and replaces Apple's fast-RAM EQ with the core's (ticket 0242), each write
+carrying the SHA-256 of the stock bytes it replaces.
 
 One core serves both Video models: the 5G's Firmware-13.6.3 (the same file as Firmware-20.6.3) and the 5.5G's
 Firmware-25.6.3 hold the same osos bytes up to the end of Apple's code, so every write is the same on both. The core
 starts at 0x736000, past the end of either stock osos. The patch names the model's stock file by its SHA-256, so it is
 built for one model at a time: the one whose file --stock is, or else --model (default ipod-video-5g). The two models'
-patches differ in that hash alone. With --stock, the build also checks the hook sites against the stock binary.
+patches differ in that hash alone. With --stock, the build also checks the hook sites and the fixes against the stock
+binary.
 
 The About screen's Version row reads "RainbOS <version>" in place of Apple's 1.3. rainbos-tools' release.py passes
 the release's version with --version; a developer build without it reads "RainbOS dev".
@@ -49,6 +53,7 @@ HOOKS = [
     (0x0ADBB8, 0xE92D4010, "hook_hold", "b"),  # push {r4, lr}: Apple's add to On-The-Go, held Select (options.S)
     (0x21F2A4, 0xE59D0000, "hook_resource", "bl"),  # ldr r0, [sp]: the resource chain lookup's exit (API 1.1)
     (0x24AC78, 0xE1A06000, "hook_audio", "bl"),  # mov r6, r0: the decoder step's slot is final (API 1.6)
+    (0x23FF74, 0xE3A00001, "hook_eq_precut", "bl"),  # mov r0, #1: the EQ loader, before it marks the block ready
     # Apple's exception vectors, on both cores (crash.S): each `b` to Apple's handler, which calls 0x90494 with the
     # kind, becomes a `b` to the crash screen's entry.
     (0x000004, 0xEA000067, "crash_undef", "b"),     # b 0x1a8: undefined instruction
@@ -57,6 +62,145 @@ HOOKS = [
 ]
 DEV_VERSION = "dev"
 VERSION_RE = re.compile(r"[0-9A-Za-z.\-]{1,4}")
+
+
+# --- Shuffle fixes (ticket 0242; the 4G's are ticket 0083) ---
+# Two of the shuffle bugs that iPodFirm's Shuffle Fixes names, rewritten in place in Apple's code, as the 4G core
+# does on 3.1.1 (rainbos-4g's docs/research/album-shuffle.md). 1.3's shuffle 0x94440 is the code 3.1.1's 0x4b5cc was
+# ported from, so the bugs and the fixes are the same, with 1.3's registers. Each entry: image offset, the SHA-256 of
+# the stock bytes it replaces, and the new instructions, with branches given as (mnemonic, target) and encoded here.
+SHUFFLE_FIXES = [
+    # Bug 3: the album shuffle's inner loop, 0x946c8 to 0x946fc, swaps work[k] with work[j] where j counts from the
+    # album's start, so in the mode that shuffles songs within albums songs move between albums and some play twice
+    # while others never play. It now swaps with work[start + j], in a do-while that frees the word for the add. r8
+    # is start, sl the album's end, r7 k, r6 the work list (3.1.1: r5); 0xe5978 keeps r8.
+    (0x946C8, "07484a18b7481223f97cd1bfcfd09d76b47619d0ca579331c531f766c20ebe81", [
+        0xE1A0700A,          # mov r7, sl
+        0xE0470008,          # sub r0, r7, r8
+        0xE2800001,          # add r0, r0, #1
+        ("bl", 0xE5978),     # j in 0 .. k - start
+        0xE0800008,          # add r0, r0, r8: j += start
+        0xE0862107,          # add r2, r6, r7, lsl #2
+        0xE0861100,          # add r1, r6, r0, lsl #2
+        0xE5923010,          # ldr r3, [r2, #0x10]
+        0xE5910010,          # ldr r0, [r1, #0x10]
+        0xE5813010,          # str r3, [r1, #0x10]
+        0xE5820010,          # str r0, [r2, #0x10]
+        0xE2477001,          # sub r7, r7, #1
+        0xE1570008,          # cmp r7, r8
+        ("bhi", 0x946CC),
+    ]),
+    # Bug 2: the random index, 0xe5978, seeds its state at 0x1081e048 once per boot, under the one-time guard at
+    # 0x1081e044, with a read of the timer (0xa501c, which branches to 0x55c), and a seed of 0, 0x7fffffff or
+    # 0x80000001 stops the generator 0xaf4b4 at 0x7fffffff, so every index is n, one past the end. The state itself now
+    # marks that it is seeded, and the seed becomes 1 to 0x40000000; the guard is no longer used. r4 is 0x1081e040.
+    (0xE5984, "9c99ff578edb359c6288c6fd59199496b64addde4afb39567430a8d1893ec291", [
+        0xE5940008,          # ldr r0, [r4, #8]: the state
+        0xE3500000,          # cmp r0, #0
+        ("bne", 0xE59B0),
+        ("bl", 0xA501C),     # the seed
+        0xE3C00103,          # bic r0, r0, #0xc0000000
+        0xE2800001,          # add r0, r0, #1
+        0xE5840008,          # str r0, [r4, #8]
+        ("b", 0xE59B0),
+    ]),
+]
+
+BRANCH_OPCODES = {"b": 0xEA, "bl": 0xEB, "bne": 0x1A, "bhi": 0x8A}
+
+
+def fix_bytes(site, words, syms):
+    """A fix's instructions: words as they are, and (mnemonic, target) branches, with the target an address or the
+    name of a routine in the core."""
+    out = b""
+    for i, w in enumerate(words):
+        if isinstance(w, tuple):
+            mnemonic, target = w
+            target = syms[target] if isinstance(target, str) else target
+            w = (BRANCH_OPCODES[mnemonic] << 24) | (branch(site + 4 * i, target, False) & 0xFFFFFF)
+        out += struct.pack("<I", w)
+    return out
+# --- end of shuffle fixes ---
+
+
+# --- Long audiobook fixes (ticket 0242; the 4G's are ticket 0071) ---
+# The limits rainbos-4g's docs/research/audiobook-limits-measured.md measured on 3.1.1, at their 1.3 places (0240).
+# Two of the 4G's five are in 1.3 and fixed here: the version 1 mdhd and the last partial block. The seek drift is
+# not: 1.3's AAC seek hands the codec the time asked for, and a book resumed at 11:40:00 shows 11:40:02 three seconds
+# later. Nor are the chapter limits: the MP4 parser's chapter reader 0x22a680 still caps a book at 127 chapters and
+# divides by an integer timescale / 1000, but 1.3's player reads no chapters from the file's table it fills (its
+# getter 0x111348 answers 0 chapters), and Next on a book with 200 chapters goes to the next book on stock. The
+# findings are in docs/research/video-core-address-map.md. Each entry as in SHUFFLE_FIXES; a branch's target may be
+# a routine in hooks.S's audiobook block.
+AUDIOBOOK_FIXES = [
+    # A version 1 mdhd: the MP4 parser's mdhd case refuses any version but 0, so the book does not open. Its branch
+    # to the refusal at 0x22bc5c now goes to ab_mdhd_version, which reads version 1 and refuses the rest.
+    (0x22BBF0, "bdc142555128920a1210c16ea4c520cb1c3aa9b1bdea8c936777c90371ca4de1", [
+        ("bne", "ab_mdhd_version"),
+    ]),
+    # The last partial block of a file: the track cache's read 0x2038b0 copies any request that reaches the end of
+    # the file from the cache, whether the cache holds it or not. With nothing cached at the position it reads
+    # through a null pointer (0x203b4c); while the cache is still filling it copies what the unfilled buffer holds.
+    # ab_cache_read reads such a request from the disk unless the cache is filled to the end.
+    (0x203A10, "2ac0969ee79f0ffc529fb52cd1b001236bad08da0b1faf77cc76d0da994361a8", [
+        ("b", "ab_cache_read"),  # was ldr r0, [sp, #8]
+    ]),
+]
+# --- end of long audiobook fixes ---
+
+
+# --- Now Playing list fix (ticket 0242; the 4G's is ticket 0095) ---
+# Apple keeps five order caches of 4 bytes a track for the playing list, and on a list of songs two are copies of a
+# third (rainbos-4g's docs/research/now-playing-list-memory.md, ticket 0056). 1.3's three list functions are 3.1.1's
+# with the list's fields moved. A branch over the first instruction of each goes to now_playing.c, so the copies are
+# not built. Each entry as in AUDIOBOOK_FIXES.
+NOW_PLAYING_FIXES = [
+    (0x09E57C, "a71b7f89ad007ee11e8d553af7f3ab40b60d3cb7914bbfcb70c3359fdc194574", [
+        ("b", "np_position"),     # was push {r0, r1, r2, r4, r5, r6, r7, lr}: entry to position
+    ]),
+    (0x09A690, "cb2450f37bd96fdbd6b5ca0da7f783e6a195e37f754014852618c0f6593e4d89", [
+        ("b", "np_find_id"),      # was push {r4, r5, r6, lr}: ID to entry
+    ]),
+    (0x1120BC, "e506f1b7eb5c3563131ed686a9d777e4e9c799db0c7793becade44d0afd6048c", [
+        ("b", "np_build_order"),  # was push {r4, r5, r6, r7, r8, lr}, which np_build_order_stock runs
+    ]),
+]
+NOW_PLAYING_ROUTINES = ["np_position", "np_find_id", "np_build_order"]
+NOW_PLAYING_DISPLACED = ("np_build_order_stock", 0xE92D41F0)
+# --- end of Now Playing list fix ---
+
+
+# --- Fast EQ (ticket 0242; the 4G's is ticket 0069) ---
+# Apple's EQ veneer 0x845ac jumps to its fast-RAM EQ 0x40000ed0 through the literal at 0x845b0; the literal becomes
+# eq.c's core_eq_run. eqfast.S's two blocks of filter passes replace Apple's EQ code where the boot copies it to fast
+# RAM, from the image's block at 0x71619c: the stage and both scaling passes, 0x40000214 to 0x400003c8, and the
+# entry, 0x40000ed0 to 0x40000fb8, the rest of each padded with zeros. 1.3's EQ code is 3.1.1's, instruction for
+# instruction, with the block's flags in bytes and the rate at the queue's + 0x84. Each entry: image offset, its
+# fast-RAM address, the length replaced, the SHA-256 of the stock bytes there, and the block's symbol.
+FAST_EQ_VENEER = (0x845B0, 0x40000ED0, "3b0535fd3f6ae8fff5d41c3291086fa41f6a461dd16ea769d45696b796b1434c")
+FAST_EQ_IRAM = [
+    (0x7163B0, 0x40000214, 0x1B4, "b65fb5b1f534872b468354b157ca438bd7d581fac88ba18ac3ffdf0bf8c8fc99", "eqfast_a"),
+    (0x71706C, 0x40000ED0, 0xE8, "4ef14c4c4a6d9fcbfd794a2d73017630f40b940893688731138d933bdb243328", "eqfast_b"),
+]
+FAST_EQ_OFFSETS = [FAST_EQ_VENEER[0], *(site for site, *_ in FAST_EQ_IRAM)]
+
+
+def fast_eq_writes(blob, syms, stock):
+    site, old, stock_sha256 = FAST_EQ_VENEER
+    if stock is not None and struct.unpack_from("<I", stock, site)[0] != old:
+        sys.exit(f"the stock binary does not hold the EQ veneer's {old:#x} at {site:#x}")
+    writes = [{"image": "osos", "offset": f"{site:#x}", "data": struct.pack("<I", syms["core_eq_run"]).hex(),
+               "expect_sha256": stock_sha256}]
+    for site, iram, n, stock_sha256, name in FAST_EQ_IRAM:
+        code = blob[syms[name] - BASE:syms[name + "_end"] - BASE]
+        if len(code) > n:
+            sys.exit(f"{name} is {len(code)} bytes; Apple's EQ code at {iram:#x} holds {n}")
+        if stock is not None and hashlib.sha256(stock[site:site + n]).hexdigest() != stock_sha256:
+            sys.exit(f"the stock binary does not hold Apple's EQ code at {site:#x}")
+        writes.append({"image": "osos", "offset": f"{site:#x}", "data": code.ljust(n, b"\0").hex(),
+                       "expect_sha256": stock_sha256})
+    return writes
+# --- end of fast EQ ---
 
 
 def branch(site, target, link):
@@ -110,7 +254,8 @@ def main():
         run(["clang", "--target=arm-none-eabi", "-mcpu=arm7tdmi", "-marm", "-I", SDK, "-c", src, "-o", objs[-1]])
     elf = out / "core.elf"
     run(["ld.lld", "-T", HERE / "core.ld", "-L", SDK, "--gc-sections", "-Map", out / "core.map",
-         "-e", "hook_boot", *(f"--undefined={stub}" for _, _, stub, _ in HOOKS),
+         "-e", "hook_boot", *(f"--undefined={stub}" for _, _, stub, _ in HOOKS), "--undefined=core_eq_run",
+         *(f"--undefined={name}" for name in NOW_PLAYING_ROUTINES),
          "-o", elf, *objs])
     syms = symbols(elf)
     check_instructions(elf, syms)
@@ -138,13 +283,28 @@ def main():
             "data": struct.pack("<I", branch(site, syms[stub], how == "bl")).hex(),
             "expect_sha256": hashlib.sha256(old).hexdigest(),
         })
+    name, expected = NOW_PLAYING_DISPLACED
+    (displaced,) = struct.unpack_from("<I", blob, syms[name] - BASE)
+    if displaced != expected:
+        sys.exit(f"{name} runs {displaced:#010x} in place of the {expected:#010x} it replaces")
+    for kind, fixes in (("shuffle", SHUFFLE_FIXES), ("audiobook", AUDIOBOOK_FIXES),
+                        ("Now Playing list", NOW_PLAYING_FIXES)):
+        for site, stock_sha256, words in fixes:
+            data = fix_bytes(site, words, syms)
+            if stock is not None and hashlib.sha256(stock[site:site + len(data)]).hexdigest() != stock_sha256:
+                sys.exit(f"the stock binary does not hold the code the {kind} fix at {site:#x} replaces")
+            writes.append({"image": "osos", "offset": f"{site:#x}", "data": data.hex(), "expect_sha256": stock_sha256})
+    writes += fast_eq_writes(blob, syms, stock)
 
     patch = {
         "format": 1,
         "name": "RainbOS Video core",
         "description": "Safe start, a heap report in RainbOS\\heap.txt, the extension loader, which loads "
-                       "RainbOS\\ext\\*.rbx and logs to RainbOS\\load.txt, the crash screen and report, and "
-                       f"About's Version row reading \"RainbOS {a.version}\" (ticket 0241).",
+                       "RainbOS\\ext\\*.rbx and logs to RainbOS\\load.txt, the crash screen and report, two "
+                       "shuffle fixes, an EQ pre-cut that stops the presets clipping, a faster EQ with Apple's "
+                       "output, fixes for long audiobooks: version 1 mdhd and the end of a file read from the disk "
+                       "when the cache does not hold it, a Now Playing list that costs 20 bytes a track less, and "
+                       f"About's Version row reading \"RainbOS {a.version}\" (tickets 0241 and 0242).",
         "stock_sha256": target.stock_sha256,
         "writes": writes,
     }

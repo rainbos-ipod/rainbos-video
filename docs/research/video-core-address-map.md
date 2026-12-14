@@ -304,6 +304,16 @@ counterpart or it was not found; the note says which.
 | `disk_power` | `0x10ef6c` | none | - | not needed | 0240. Named in core.c's comment on DEV_EN only; the core reads DEV_EN bit 25 itself |
 | `cache_blocks` | `0x49d40` | none | - | not found | 0240. 1.3's read-ahead is the track cache ('trch', its read 0x2038b0), not 3.1.1's cache object at the parse driver's argument + 0xb64; where 1.3 keeps the number of blocks it got was not traced. Only the heap report reads it |
 
+### Search on the 5G (0245)
+
+Not a core entry: the Search extension in rainbos-extensions uses them. Read from `Firmware-13.6.3` and
+`Firmware-25.6.3` with capstone and a scan of every `b` and `bl`, and run in rainbow-emu.
+
+| Entry | 3.1.1 | Video 1.3 | Source | Mark | Notes |
+| --- | --- | --- | --- | --- | --- |
+| `apple_search_shown` | none | `0x130b30` | 5F, new | V | the same bytes on both models. It calls 0x265164 through the thunk 0x9b310 and returns 0 when the hardware version's high half is 0xb and its low half below 0x11, else 1. Three callers, all through this gate: the Music menu's builder 0x130ca4 (call at 0x130cd0, the two Search rows through 0x1526ac), the main menu's item mask 0x105a04 (call at 0x105b2c, bit 0x10000000), and 0x1ea56c, a `b` to the gate whose address is the word at 0x4fcef8; 5F found the first two. The builder starts `SearchHelperThread` (0x155e7c) whatever the gate answers. In rainbow-emu stock 1.3 shows no Search row in Music on `--model video5g` (board 0xb0005) and shows it on `--model video` (0xb0011) |
+| `apple_search_5g_no` | none | `0x130b50` | 5F | V | `movlo r0, #0`, word 0x33a00000, the gate's 5G answer; 0x130b54 `poplo {r4, pc}` returns it |
+
 ### Features built into the Video (0175): not looked for
 
 | Entry | 3.1.1 | Video 1.3 | Source | Mark | Notes |
@@ -388,15 +398,15 @@ the hidden `+0x93` shuffle mode, script 2120's binding, and the podcast show not
 
 | Check | Answer on 1.3 | Mark |
 | --- | --- | --- |
-| Shuffle Bug 3, songs moving between albums | There: 0x946c8 to 0x946fc swaps with `work[j]` counted from the album's start, as 3.1.1's 0x4b884 | V |
-| Shuffle Bug 2, a seed that stops the generator | There: 0xe5978 stores the seed from 0x55c unchecked as the state at `0x1081e048` and Park-Miller in 0xaf4b4 runs on it | V for the code, R for the bad seeds (5F) |
-| Shuffle Bugs 1 and 4, an index equal to n and the 16-bit cut | iPod5.5Firm reports both and patches 0xe59bc and 0xaf514 | R |
-| WAV decoder stops a slot early | Not determined. No 1.3 function has 0x4f05c's shape, and 0240 found that the 'WAVE' code it names belongs to the voice recorder (0xd5598, 0x159f8c) and the track-info parser (0xc4c7c), not to the player's decoder, which was not identified | open |
-| Audiobook limit: `mdhd` version 1 | There: 0x22bbf0 refuses any version but 0 | V |
-| Audiobook limit: 127 chapters | There in the chapter reader (0x22a738) and the track copy (0x278034). The player's 128-entry copy does not exist: its getter 0x111348 keeps no table and answers a count of 0 (0240) | V |
-| Audiobook limit: chapter times at timescale 44,100 | There: 0x22a74c divides by `timescale / 1000` in integers | V |
-| Audiobook limit: seek positions early by 0.043% | Absent from 1.3's seek: 0x18b710 to 0x18b744 finds the frame exactly and gives the codec the requested time, not the frame turned back through the truncated duration at + 0x518 (0240). The truncated duration still serves 0x18b3d4, a byte offset to ms | V for the code; the screen and bookmark not measured |
-| The last partial cache block (0071 amended) | There in the code: the track cache's read 0x2038b0 makes 3.1.1's choice at 0x203a10 and reads the segment at the position unchecked at 0x203b3c (0240); 1.3 returns 5 where 3.1.1 returns -7 | V for the code; the effect not measured |
+| Shuffle Bug 3, songs moving between albums | There: 0x946c8 to 0x946fc swaps with `work[j]` counted from the album's start, as 3.1.1's 0x4b884. 0242: in the hidden mode stock plays the four albums' songs mixed | V (0242 in rainbow-emu) |
+| Shuffle Bug 2, a seed that stops the generator | There: 0xe5978 stores the seed from 0x55c unchecked as the state at `0x1081e048` and Park-Miller in 0xaf4b4 runs on it. 0242: with the seed forced to 0 the state stays `0x7fffffff` and Shuffle Songs plays in database order | V (0242 in rainbow-emu) |
+| Shuffle Bugs 1 and 4, an index equal to n and the 16-bit cut | There in the code: 0xe59b0 and 0xe59bc cut n to 16 bits, and 0xaf4b4 scales the state through single precision (0x2a89e8). iPod5.5Firm patches 0xe59bc and 0xaf514 (R). Neither the 4G core nor the Video's fixes them | V for the code |
+| WAV decoder stops a slot early | Absent (0242). Three 1-second WAV tones play in rainbow-emu as one run of 132,299 frames, all 3 x 44,100 but the zero sample each starts with; 3.1.1 loses 1,152 frames a track. The decoder itself was not identified (0240) | V in rainbow-emu |
+| Audiobook limit: `mdhd` version 1 | There: 0x22bbf0 refuses any version but 0. 0242: stock goes back to the main menu on such a book | V (0242 in rainbow-emu) |
+| Audiobook limit: 127 chapters | In the code of the chapter reader (0x22a738) and the track copy (0x278034), but not in effect (0242): the player's 128-entry copy does not exist, its getter 0x111348 answers a count of 0 (0240), and Next on a book with a 200-chapter QuickTime chapter track goes to the next book on stock | V (0242 in rainbow-emu) |
+| Audiobook limit: chapter times at timescale 44,100 | In the code: 0x22a74c divides by `timescale / 1000` in integers. Not in effect, for the same reason (0242) | V |
+| Audiobook limit: seek positions early by 0.043% | Absent from 1.3's seek: 0x18b710 to 0x18b744 finds the frame exactly and gives the codec the requested time, not the frame turned back through the truncated duration at + 0x518 (0240). The truncated duration still serves 0x18b3d4, a byte offset to ms. 0242: the 12 h 44.1 kHz mono book resumed at 11:40:00 shows 11:40:02 three seconds later, where 3.1.1 would show 18 s less | V (0242 in rainbow-emu) |
+| The last partial cache block (0071 amended) | There: the track cache's read 0x2038b0 makes 3.1.1's choice at 0x203a10 and reads the segment at the position unchecked at 0x203b3c (0240); 1.3 returns 5 where 3.1.1 returns -7. 0242: resumed a minute before its end, stock stops the 12 h 22.05 kHz stereo book within 20 s and does not start the 4 h 44.1 kHz stereo book | V (0242 in rainbow-emu) |
 | Hidden shuffle mode, settings `+0x93` | There: 0xb4120 loads `+0x93` and 0xb4128 passes it to the shuffle 0x94440 with `+0x92`, as 3.1.1 | V; 5F's Album Mix uses it (R) |
 | Script 2120's binding of hold Menu | Does not apply: Hold Menu is built into the Video (0175), 1.3's TCmd is another program, and 1.3 has no `kHld` literal | V for the literal |
 | Podcast show notes screen for Lyrics | Not needed: 1.3 shows lyrics itself (0175, V there). Not looked for | - |
@@ -504,6 +514,34 @@ checked in rainbow-emu (`--model video5g` and `--model video`). Marks as above.
 - **Not needed for this core:** the resource lookup, the hold-Select add, the unmount, the Artists count, the EQ
   loader and the audio stages, which serve API 1.1 and later or the fixes (0242).
 
+## What 0242 found
+
+Ticket 0242 ported the 4G core's fixes for Apple's bugs to 1.3, after checking each bug on stock 1.3 in rainbow-emu
+(`--model video5g`), and records the ones 1.3 does not have. Marks as above; each test in `core/` boots stock 1.3 and
+the core with the same steps.
+
+- **In 1.3 and fixed** (V in rainbow-emu): shuffle Bugs 2 and 3, the version 1 `mdhd`, the last partial cache block,
+  the EQ's clipping and the Now Playing list's copied caches. The fast EQ replaces Apple's fast-RAM EQ, which is
+  3.1.1's instruction for instruction, with the block's lock, ready and stage flags in bytes at `0x40000fe4`, the 48
+  kHz coefficients at + `0x6c`, the history at + `0xd0` and the rate at the queue's + `0x84`.
+- **Not in 1.3** (V in rainbow-emu): the WAV decoder's early stop, the seek drift, and the chapter limits in effect.
+  1.3's MP4 parser still caps its chapter table at 127 and divides by an integer timescale / 1000, but the player
+  reads no chapters from it: Next on a book with a QuickTime chapter track goes to the next book. 1.3's chapter
+  object (`0x90c74`, `0x90ce0`) loads its list from `'name'` atoms through 0x115974; that it reads the database's
+  chapter data, which iTunes writes for the Video, is inferred, not checked.
+- **1.3 resumes a book only when the database marks it** (V in rainbow-emu). 3.1.1 resumes from the bookmark at
+  `mhit + 0x6c` alone; 1.3 also needs `mhit + 0xb1`, remember the position, set, as iTunes sets it for audiobooks.
+  `research/0242-audiobooks/bookmark.py` sets it.
+- **A version 1 book's position wraps past 2^32 samples** (V in rainbow-emu, not fixed). With the core, the 28 h
+  44.1 kHz book opens, but resumed at 27:59:00 it plays from 0:55:50: 27:59:00 is 4,442,634,220 samples, and less
+  2^32 leaves 0:55:48. 3.1.1 resumes such a book where it was. Positions past 27:03:11 at 44.1 kHz, or 54:06:22 at
+  22.05 kHz, are affected; the 32-bit step was not traced.
+- **The shuffle's state starts at 0** (V in rainbow-emu): `0x1081e048` reads 0 at 5 s, before the first shuffle,
+  so the seed fix can mark the state seeded by itself, as on 3.1.1.
+- **The wheel's rows** (V in rainbow-emu). Given one position at a time, 100 ms apart, 1.3 moves a list one row
+  every four positions. In bursts of five, 10 ms apart, it moved one row a burst in some runs and more in others,
+  so the tests that go far down a list turn one position at a time.
+
 ## What porting the core to the Video costs
 
 An estimate in working days for one person who knows the 4G core, with the tooling used here or Ghidra. It feeds
@@ -568,6 +606,8 @@ Two findings bear on 0181's SDK design beyond the cost:
   an emulator or a player settles it.
 - Whether 1.3's event loop 0x151714 runs in several tasks as 3.1.1's does, which matters for the core's
   same-task check before file access.
-- Whether 1.3's WAV decoder stops a slot early. Measuring it on a player is the final word.
 - Whether `apple_chapter_start` counts from 0 or 1 on 1.3, whether `apple_play_row` can queue the one row, and
   whether the byte-offset conversion 0x18b3d4 drifts. The emulator settles all three.
+- Where 1.3's chapters come from, and whether that path has a cap of its own (0242). A book whose database entry
+  carries chapter data settles it in the emulator.
+- Where a version 1 book's position wraps at 2^32 samples (0242).
