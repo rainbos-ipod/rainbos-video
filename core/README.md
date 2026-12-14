@@ -24,7 +24,7 @@ the core. Every address is in [the address map](../docs/research/video-core-addr
 | `files.h` | 1.3's file layer as the core uses it |
 | `core.ld` | The link: the core at `0x736000`, its RAM below Apple's statics at `0x800000` |
 | `paths.py` | Where the builds and tests find rainbos-tools, Apple's files, rainbow-emu and testlib |
-| `test_e2e.py`, `test_crash.py`, `test_release.py` | The platform's tests; the repository's README says how to run them |
+| `test_e2e.py`, `test_crash.py`, `test_release.py`, `test_lists.py` | The platform's tests; the repository's README says how to run them |
 | `test_shuffle.py`, `test_audiobooks.py`, `test_eq.py`, `test_now_playing_list.py` | The fixes' tests, each against stock 1.3 |
 
 ## Hooks

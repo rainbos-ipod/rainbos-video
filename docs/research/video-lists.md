@@ -90,7 +90,7 @@ highlight).
 
 ## The run
 
-A test extension added "List Test" to Music after Audiobooks, a six-row list whose row 1 opened a two-row list and
+A test extension added "List Test" to Music after Audiobooks, a six-row list whose last row opened a two-row list and
 whose other rows toggled a mark with `redraw_row`, and an option that opened the two-row list. In rainbow-emu on the
 5G: the list opened with its title; a chosen row redrew with its mark and the highlight stayed; the inner list
 opened and its choice closed it with `close_list`, back to the outer list; Menu went back to Music and the outer
