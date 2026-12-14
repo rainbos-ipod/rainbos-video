@@ -26,6 +26,14 @@ apple_dir_end        = 0x1e4720; /* (iterator): the destructor; it does not free
 apple_string_free    = 0x2247bc; /* (&string): the string object's destructor, which frees its text */
 apple_string_vtable  = 0x676ad4; /* the vtable a string object starts with, as 0xc9fa0 makes one for the names */
 
+/* Search. 1.3 holds Apple's Search on every Video and hides it on the 5G by asking one gate. */
+apple_search_shown   = 0x130b30; /* () -> 1 when Search shows, 0 when the hardware version (0x265164, from sysinfo)
+                                    has generation 0xb and a board revision below 0x11, a 5G. Its callers: the
+                                    Music menu's builder 0x130ca4 (the two Search rows, call at 0x130cd0), the main
+                                    menu's item mask 0x105a04 (Search's bit 0x10000000, call at 0x105b2c), and
+                                    0x1ea56c, a tail call named in the table word at 0x4fcef8 */
+apple_search_5g_no   = 0x130b50; /* the gate's 5G answer, movlo r0, #0 (0x33a00000); the next word returns */
+
 /* Resources. */
 apple_resource       = 0x21f3dc; /* (type, id) -> the resource in the current context's chain, or 0 */
 
