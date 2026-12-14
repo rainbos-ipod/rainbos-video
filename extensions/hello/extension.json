@@ -1,0 +1,13 @@
+{
+  "name": "hello",
+  "version": "1.0",
+  "models": ["ipod-video-5g", "ipod-video-5-5g"],
+  "display_name": "Hello",
+  "description": "Shows Hello as the version in About, to check that extensions load.",
+  "where": "Settings › About",
+  "developer": true,
+  "sources": ["hello.c"],
+  "hooks": [
+    {"site": "about_version_counted", "handler": "on_about_version"}
+  ]
+}
