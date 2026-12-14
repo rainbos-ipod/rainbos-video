@@ -16,7 +16,8 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from paths import MODEL_5G, MODEL_55G, REPO, STOCK, TOOLS  # noqa: E402
+from paths import MODEL_5G, MODEL_55G, REPO, SDK, STOCK, TOOLS  # noqa: E402
+from build_ext import api_version  # noqa: E402
 from models import model  # noqa: E402
 from test_e2e import run  # noqa: E402
 
@@ -64,7 +65,8 @@ class Release(unittest.TestCase):
         for m in self.models:
             with self.subTest(model=m):
                 manifest, entry = self.manifest(m), model(m)
-                self.assertEqual((manifest["version"], manifest["about"], manifest["api"]), ("0.1.0", "RainbOS 0.1", "1.0"))
+                self.assertEqual((manifest["version"], manifest["about"], manifest["api"]),
+                                 ("0.1.0", "RainbOS 0.1", "{}.{}".format(*api_version(SDK))))
                 self.assertEqual(manifest["compatibility"], {
                     "target": m, "retailos": "1.3", "apple_firmware": entry.stock,
                     "apple_firmware_sha256": entry.stock_sha256})
