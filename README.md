@@ -113,6 +113,7 @@ each one, and a variable overrides each default:
 python3 core/test_e2e.py      # the core and the loader booted end to end, on both models
 python3 core/test_crash.py    # the crash screen, the report and the skipped extension
 python3 core/test_release.py  # the 0.1.0 release of each model, without Apple's bytes
+python3 core/test_lists.py    # lists, Options and a replaced string from an extension, on both models
 python3 core/test_shuffle.py           # shuffle Bugs 2 and 3, against stock 1.3, on the 5G
 python3 core/test_audiobooks.py        # the long audiobook fixes and the limits 1.3 does not have
 python3 core/test_eq.py                # the EQ pre-cut, and the fast EQ against Apple's EQ
