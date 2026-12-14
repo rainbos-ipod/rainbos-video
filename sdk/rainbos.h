@@ -30,6 +30,9 @@ typedef unsigned (*rainbos_value)(void);
 #define RAINBOS_STR_ON 0x602e
 #define RAINBOS_STR_OFF 0x602f
 
+/* The value ID of the arrow Settings' rows that open a list show: About's, a 'BMap' with no 'Str '. */
+#define RAINBOS_VALUE_ARROW 0x5ecc
+
 /* The value IDs of Apple's Settings items, which add_setting's `after` names. The Video has Volume Limit,
  * Brightness, Compilations and Radio Region where the 4G mono has Contrast. */
 #define RAINBOS_SETTING_SHUFFLE 0x6057

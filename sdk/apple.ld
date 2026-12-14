@@ -34,6 +34,21 @@ apple_resource       = 0x21f3dc; /* (type, id) -> the resource in the current co
 apple_alloc          = 0x11ca20; /* (bytes, 2) -> block or 0; the 2 is what Apple's own malloc, 0x25a974, passes */
 apple_free           = 0x25a8f4; /* (block) */
 
+/* EQ, for Custom EQ (ticket 0243). The library's preset list is at + 0xbec (3.1.1: + 0xbbc); a preset and its
+ * node are laid out as on 3.1.1. */
+apple_eq_preset_add  = 0xd83d0;  /* (library, preset) -> the node, placed in name order, or 0: preset is 0x218
+                                    bytes, a counted UTF-16 name at + 2 and ten filter numbers times 100 at + 0x204 */
+apple_eq_preset_find = 0xe07f4;  /* (library, name) -> the node with that name, or 0 */
+apple_eq_preset_choose = 0xb274c; /* (library, name, 0) applies the named preset, as choosing it in Settings > EQ
+                                    does: the values to the player [library + 4] through 0xace48, the name to
+                                    player + 0x14 */
+/* Apple's 55 filter records of 40 bytes, the same bytes as 3.1.1's, b0 b1 b2 a1 a2 in Q24 at 44.1 kHz and then at
+ * 48 kHz; 0xcfe9c points the table word at them at start-up when 0x265460 answers 1, else at the empty record
+ * 0x1082375c. 0xdbd84 gives record n from the table word while n is below the count, else the empty record. */
+apple_eq_filters     = 0x10823ff4;
+apple_eq_filter_count = 0x10823754;
+apple_eq_filter_table = 0x10823758;
+
 /* The script engine. 1.3's TCmd program has its functions at IDs 3961 to 5009 and its natives at 5010 to 5092. */
 apple_new_function   = 0xcf288;  /* (0, C entry, nargs, flags, scope, tagged ID) -> a function object or 0 */
 apple_store_ref      = 0x15ffd8; /* (slot, value): stores a VM value, releasing the old one and retaining the new */
@@ -47,3 +62,5 @@ site_event           = 0x15173c; /* the event loop 0x151714 has received an even
 site_about_version_counted = 0x9eebc; /* About's version has been copied to a counted string at sp + 0x88, its
                                     length byte and then its characters, about to be converted for the screen; r4 the
                                     view; mov r1, r4 */
+site_eq_presets_made = 0xa6da8; /* the library load's preset step, 0xa6d34, has made Apple's EQ presets (0xa6bd0)
+                                    and the unnamed one (0xd83d0) and set + 0xbf2; r4 the library; mov r0, r5 */
