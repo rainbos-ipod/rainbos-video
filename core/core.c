@@ -538,8 +538,46 @@ static int api_patch_word(u32 offset, u32 expect, u32 value)
     return 0;
 }
 
+/* The entries past 1.0 live in their own files; api_stubs.c has a weak stand-in for each until it is written. */
+extern unsigned core_register_string(const char *text);
+extern int core_add_menu_item(unsigned menu, u32 after, u32 action, unsigned label);
+extern unsigned core_register_value(rainbos_value value);
+extern int core_add_setting(unsigned after, u32 action, unsigned label, unsigned value);
+extern int core_open_list(const struct rainbos_list *list);
+extern void core_redraw_row(unsigned row);
+extern void core_close_list(void);
+extern void *core_alloc(u32 bytes);
+extern void core_free(void *block);
+extern int core_replace_resource(u32 type, int id, const void *stock, const void *data);
+extern int core_add_audio(unsigned order, rainbos_audio stage);
+extern int core_on_unmount(void (*fn)(void));
+extern int core_add_option(unsigned order, const struct rainbos_option *option);
+
+/* The extension whose image holds the code address at, or -1: memory.c counts heap against it. */
+int core_ext_at(u32 at)
+{
+    for (u32 i = 0; i < n_exts; i++)
+        if (ALIAS(at) - exts[i].base < exts[i].image)
+            return (int)i;
+    return -1;
+}
+
+/* Global IDs the core's own files answer, past the extensions' (list.c); weak in api_stubs.c. */
+extern u32 core_own_function(u32 id);
+/* strings.c: the menus may be built from here on. */
+extern void core_extensions_loaded(void);
+
+/* A line in RainbOS\load.txt, for the core's other files. */
+void core_log_line(const char *line)
+{
+    api_log(line);
+}
+
 static const struct rainbos_api api = {
     RAINBOS_API_MAJOR, RAINBOS_API_MINOR, api_log, api_register_function, api_patch_word,
+    core_register_string, core_add_menu_item, core_register_value, core_add_setting,
+    core_open_list, core_redraw_row, core_close_list, core_alloc, core_free, core_replace_resource, core_add_audio,
+    core_on_unmount, core_add_option,
 };
 
 /* Called from hook_lookup for every global ID the script engine does not know. This builds a function object per
@@ -551,7 +589,7 @@ u32 core_function_object(u32 id)
     init();
     u32 n = id - FIRST_EXT_ID;
     if (n >= *(volatile u32 *)&n_functions)
-        return 0;
+        return core_own_function(id);
     return (u32)apple_new_function(0, functions[n], 0, 0, GLOBAL_SCOPE, RAINBOS_TAG_ID(id));
 }
 
@@ -1013,6 +1051,7 @@ void core_boot(void)
         api_log("eq: fast RAM at 0x40000214 does not hold the core's filter passes; the EQ runs them from SDRAM");
     crash_boot(api_log);
     load_extensions();
+    core_extensions_loaded();
     report_memory();
     sample("boot");
     keep_earlier_boots();

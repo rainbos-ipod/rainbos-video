@@ -70,6 +70,24 @@ def audio(fr):
     return fr[start:]
 
 
+def songs(fr, gap=64):
+    """The songs in a recording: its stretches of sound split at silences of `gap` frames, less Select's click and
+    any other stretch under a quarter of a second."""
+    out, cur, zeros = [], [], 0
+    for f in fr:
+        if f == (0, 0):
+            zeros += 1
+            continue
+        if zeros >= gap and cur:
+            out.append(cur)
+            cur = []
+        zeros = 0
+        cur.append(f)
+    if cur:
+        out.append(cur)
+    return [s for s in out if len(s) > 44100 // 4]
+
+
 def level_db(fr):
     """RMS of the left channel over 0.1 s to 0.9 s of the first song, in dB of full scale."""
     seg = [f[0] for f in audio(fr)[4410:39690]]
@@ -135,10 +153,17 @@ class EqInEmulator(unittest.TestCase):
         self.assertLessEqual(level_db(self.wav["core", RNB, 100]), level_db(self.wav["core", OFF, 100]) + 0.02)
 
     def test_with_eq_off_the_core_plays_what_stock_plays(self):
-        stock, core = audio(self.wav["stock", OFF, 100]), audio(self.wav["core", OFF, 100])
-        n = min(len(stock), len(core))
-        self.assertGreater(n, 44100 * 3)
-        self.assertTrue(core[:n] == stock[:n])
+        # Song by song: Select's click comes first, and the songs start a few frames later or sooner after it as the
+        # core's hooks on the way change the time the code takes (ticket 0243's audio stage hook among them).
+        stock, core = songs(self.wav["stock", OFF, 100]), songs(self.wav["core", OFF, 100])
+        self.assertTrue(stock)
+        self.assertEqual(len(core), len(stock))
+        compared = 0
+        for i, (a, b) in enumerate(zip(core, stock)):
+            n = min(len(a), len(b))
+            self.assertTrue(a[:n] == b[:n], f"song {i + 1} differs")
+            compared += n
+        self.assertGreater(compared, 44100 * 3)
 
     def test_the_fast_eq_plays_what_apples_eq_plays(self):
         for hz in TONES:

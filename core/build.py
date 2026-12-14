@@ -3,13 +3,13 @@
 
     python3 core/build.py [--stock Firmware-13.6.3 | --model ipod-video-5g] [--version 0.1] [--out build/core]
 
-Compiles core.c, eq.c, now_playing.c, crash.c, hooks.S, eqfast.S and crash.S for the ARM7TDMI in ARM state with
-Apple's clang, links them at 0x736000 with ld.lld against the symbol file sdk/apple.ld, refuses any instruction the
-ARM7TDMI cannot run, and writes `rainbos-core.json`: the linked core appended to osos, and a `bl` or `b` into it at
-each hook site. Each hook site's write carries the SHA-256 of the stock instruction it replaces, which the installer
-checks before writing. It also rewrites two shuffle bugs and two long audiobook limits in place, branches over three of
-Apple's list functions to trim the Now Playing list's order caches, and replaces Apple's fast-RAM EQ with the core's
-(ticket 0242), each write carrying the SHA-256 of the stock bytes it replaces.
+Compiles every .c and .S file in core/ for the ARM7TDMI in ARM state with Apple's clang, links them at 0x736000
+with ld.lld against the symbol file sdk/apple.ld, refuses any instruction the ARM7TDMI cannot run, and writes
+`rainbos-core.json`: the linked core appended to osos, and a `bl` or `b` into it at each hook site. Each hook site's
+write carries the SHA-256 of the stock instruction it replaces, which the installer checks before writing. It also
+rewrites two shuffle bugs and two long audiobook limits in place, branches over three of Apple's list functions to
+trim the Now Playing list's order caches, and replaces Apple's fast-RAM EQ with the core's (ticket 0242), each write
+carrying the SHA-256 of the stock bytes it replaces.
 
 One core serves both Video models: the 5G's Firmware-13.6.3 (the same file as Firmware-20.6.3) and the 5.5G's
 Firmware-25.6.3 hold the same osos bytes up to the end of Apple's code, so every write is the same on both. The core
@@ -49,6 +49,10 @@ HOOKS = [
     (0x151738, 0xE5945020, "hook_event", "bl"),   # ldr r5, [r4, #0x20]: the event loop, after its receive
     (0x0D63C4, 0xE3500006, "hook_lookup", "b"),   # cmp r0, #6: the global lookup has found nothing
     (0x09EEAC, 0xE3A020FF, "hook_about_version", "bl"),  # mov r2, #0xff: About's version text has been formatted
+    (0x0B03FC, 0xE92D4010, "hook_unmount", "b"),  # push {r4, lr}: disk mode's unmount loop, once (unmount.S)
+    (0x0ADBB8, 0xE92D4010, "hook_hold", "b"),  # push {r4, lr}: Apple's add to On-The-Go, held Select (options.S)
+    (0x21F2A4, 0xE59D0000, "hook_resource", "bl"),  # ldr r0, [sp]: the resource chain lookup's exit (API 1.1)
+    (0x24AC78, 0xE1A06000, "hook_audio", "bl"),  # mov r6, r0: the decoder step's slot is final (API 1.6)
     (0x23FF74, 0xE3A00001, "hook_eq_precut", "bl"),  # mov r0, #1: the EQ loader, before it marks the block ready
     # Apple's exception vectors, on both cores (crash.S): each `b` to Apple's handler, which calls 0x90494 with the
     # kind, becomes a `b` to the crash screen's entry.
@@ -240,20 +244,19 @@ def main():
     out = a.out
     out.mkdir(parents=True, exist_ok=True)
     version = f'-DRAINBOS_VERSION="{a.version}"'
-    run(["clang", *CFLAGS, "-I", SDK, version, "-c", HERE / "core.c", "-o", out / "core.o"])
-    run(["clang", *CFLAGS, "-I", SDK, version, "-c", HERE / "crash.c", "-o", out / "crash.o"])
-    run(["clang", *CFLAGS, "-c", HERE / "eq.c", "-o", out / "eq.o"])
-    run(["clang", *CFLAGS, "-I", SDK, "-c", HERE / "now_playing.c", "-o", out / "now_playing.o"])
-    asm = ["clang", "--target=arm-none-eabi", "-mcpu=arm7tdmi", "-marm", "-c"]
-    run([*asm, HERE / "crash.S", "-o", out / "crash_s.o"])
-    run([*asm, HERE / "hooks.S", "-o", out / "hooks.o"])
-    run([*asm, HERE / "eqfast.S", "-o", out / "eqfast.o"])
+    # Every C and assembly file in core/: core.c and crash.c, and the API's files beside them.
+    objs = []
+    for src in sorted(HERE.glob("*.c")):
+        objs.append(out / f"{src.stem}.o")
+        run(["clang", *CFLAGS, "-DRAINBOS_CORE", "-I", SDK, version, "-c", src, "-o", objs[-1]])
+    for src in sorted(HERE.glob("*.S")):
+        objs.append(out / f"{src.stem}_s.o")
+        run(["clang", "--target=arm-none-eabi", "-mcpu=arm7tdmi", "-marm", "-I", SDK, "-c", src, "-o", objs[-1]])
     elf = out / "core.elf"
     run(["ld.lld", "-T", HERE / "core.ld", "-L", SDK, "--gc-sections", "-Map", out / "core.map",
          "-e", "hook_boot", *(f"--undefined={stub}" for _, _, stub, _ in HOOKS), "--undefined=core_eq_run",
          *(f"--undefined={name}" for name in NOW_PLAYING_ROUTINES),
-         "-o", elf, out / "hooks.o", out / "core.o", out / "eq.o", out / "eqfast.o", out / "now_playing.o",
-         out / "crash.o", out / "crash_s.o"])
+         "-o", elf, *objs])
     syms = symbols(elf)
     check_instructions(elf, syms)
 

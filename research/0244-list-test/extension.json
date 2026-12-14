@@ -1,0 +1,2 @@
+{"name": "listtest", "version": "0.1", "models": ["ipod-video-5g", "ipod-video-5-5g"], "display_name": "List test",
+ "description": "research", "sources": ["listtest.c"], "hooks": []}

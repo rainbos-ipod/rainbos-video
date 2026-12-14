@@ -12,6 +12,8 @@
  *
  * With no file, or another word, it does nothing. */
 
+/* 1.3's own file calls, not the 3.1.1-shaped ones rainbos.h gives extensions by default. */
+#define RAINBOS_APPLE_FILES
 #include "rainbos.h"
 
 typedef unsigned int u32;
