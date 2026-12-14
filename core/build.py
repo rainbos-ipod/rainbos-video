@@ -46,6 +46,7 @@ HOOKS = [
     (0x0D63C4, 0xE3500006, "hook_lookup", "b"),   # cmp r0, #6: the global lookup has found nothing
     (0x09EEAC, 0xE3A020FF, "hook_about_version", "bl"),  # mov r2, #0xff: About's version text has been formatted
     (0x0B03FC, 0xE92D4010, "hook_unmount", "b"),  # push {r4, lr}: disk mode's unmount loop, once (unmount.S)
+    (0x0ADBB8, 0xE92D4010, "hook_hold", "b"),  # push {r4, lr}: Apple's add to On-The-Go, held Select (options.S)
     (0x21F2A4, 0xE59D0000, "hook_resource", "bl"),  # ldr r0, [sp]: the resource chain lookup's exit (API 1.1)
     (0x24AC78, 0xE1A06000, "hook_audio", "bl"),  # mov r6, r0: the decoder step's slot is final (API 1.6)
     # Apple's exception vectors, on both cores (crash.S): each `b` to Apple's handler, which calls 0x90494 with the

@@ -66,3 +66,17 @@ site_about_version_counted = 0x9eebc; /* About's version has been copied to a co
                                     view; mov r1, r4 */
 site_eq_presets_made = 0xa6da8; /* the library load's preset step, 0xa6d34, has made Apple's EQ presets (0xa6bd0)
                                     and the unnamed one (0xd83d0) and set + 0xbf2; r4 the library; mov r0, r5 */
+
+/* The screen controller's and the list's natives, as Apple's script calls them (API 1.3, ticket 0244). 1.3's natives
+ * are virtual members, called here directly with the C object of global 5010 (the controller) or 5011 (the list). */
+apple_title          = 0x1d2974; /* (controller, element, string ID, provider): the next screen's title */
+apple_title_save     = 0x1d29bc; /* (controller, element) */
+apple_clear_key      = 0x1d2218; /* (controller, group, code): saves a key's handler on the screen showing */
+apple_on_key         = 0x1d27f8; /* (controller, group, code, tagged handler ID) */
+apple_on_enter       = 0x1d27e8; /* (controller, tagged handler ID): the next level's on-enter handler */
+apple_on_return      = 0x1d2768; /* (controller, tagged handler ID): runs when the next screen is pushed over this */
+apple_list_header    = 0x19e790; /* (list, view) */
+apple_list_row       = 0x19ec7c; /* (list) -> the highlighted row, or -1 */
+apple_view_find      = 0x222dd0; /* (view, kind) -> the view or child of that kind, or 0 */
+apple_view_invalidate = 0x21ac04; /* (view): marks the view for redrawing */
+site_hold_add        = 0xadbb8;  /* Apple's add to On-The-Go (browser, row); the core's Options hook holds it */
