@@ -185,7 +185,10 @@ typedef void (*rainbos_hook)(rainbos_u32 *r);
  * error, and read, write and close on the descriptor. 1.3's open takes the volume's number and a block size and
  * returns a file object, which read, write and close take as 3.1.1's take a descriptor; opening to write keeps a
  * file's old bytes past what is written. So an extension's apple_current_volume and apple_open become these, which
- * give 3.1.1's behaviour: volume 0, the data volume, and a file opened to write starts empty. */
+ * give 3.1.1's behaviour: volume 0, the data volume, and a file opened to write starts empty. Code written for
+ * 1.3's own calls defines RAINBOS_APPLE_FILES before it includes this header and binds apple_open as apple.ld
+ * gives it. */
+#ifndef RAINBOS_APPLE_FILES
 #define apple_current_volume rainbos_current_volume
 #define apple_open rainbos_open
 extern int apple_file_open(int volume, const char *path, int mode, unsigned block_bytes);
@@ -204,6 +207,7 @@ static inline int rainbos_open(void *volume, const char *path, int mode)
     file = apple_file_open((int)volume, path, mode, 0x400);
     return file ? file : -1;
 }
+#endif
 
 #endif
 
