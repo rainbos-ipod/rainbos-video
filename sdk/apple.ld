@@ -95,3 +95,5 @@ apple_list_resolve_order = 0xeae38; /* (list, &order, &reverse): the play order 
 apple_list_build_order = 0x1120bc; /* (list, order) -> 0: builds the order's track array at + 0x2fc + 4 x order */
 apple_list_valid     = 0xad56c;  /* (list) -> 1 if it is a play list */
 apple_list_free_cache = 0x964ec; /* (array): frees an order cache */
+site_shuffle_albums  = 0xb4124;  /* starting a shuffled play list, 0xb40c4, after it has read + 0x92 into r2 and the
+                                    hidden + 0x93, the songs inside albums, into r3; mov r0, r4 before the shuffle */
